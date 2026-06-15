@@ -126,3 +126,47 @@ describe('handleTableClick', () => {
     jest.useRealTimers();
   });
 });
+
+const { findEnclosingTable, applyVisibilitySettings } = require('../src/content');
+
+describe('findEnclosingTable', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  test('returns the table when given a descendant cell', () => {
+    const table = makeTable(2, 2);
+    document.body.appendChild(table);
+    const cell = table.querySelector('td');
+    expect(findEnclosingTable(cell)).toBe(table);
+  });
+
+  test('returns the table when given the table itself', () => {
+    const table = makeTable();
+    document.body.appendChild(table);
+    expect(findEnclosingTable(table)).toBe(table);
+  });
+
+  test('returns null when not inside a table', () => {
+    const div = document.createElement('div');
+    document.body.appendChild(div);
+    expect(findEnclosingTable(div)).toBeNull();
+  });
+});
+
+describe('applyVisibilitySettings', () => {
+  afterEach(() => {
+    document.documentElement.classList.remove('tf-no-badge', 'tf-no-highlight');
+  });
+
+  test('adds hide classes when features are disabled', () => {
+    applyVisibilitySettings({ tfShowBadge: false, tfShowHighlight: false });
+    expect(document.documentElement.classList.contains('tf-no-badge')).toBe(true);
+    expect(document.documentElement.classList.contains('tf-no-highlight')).toBe(true);
+  });
+
+  test('removes hide classes when features are enabled', () => {
+    document.documentElement.classList.add('tf-no-badge', 'tf-no-highlight');
+    applyVisibilitySettings({ tfShowBadge: true, tfShowHighlight: true });
+    expect(document.documentElement.classList.contains('tf-no-badge')).toBe(false);
+    expect(document.documentElement.classList.contains('tf-no-highlight')).toBe(false);
+  });
+});

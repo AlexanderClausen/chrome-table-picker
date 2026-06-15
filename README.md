@@ -4,7 +4,8 @@ A Chrome extension to find any table on any website, select it, and export it as
 
 ## How it works
 
-- On every page, a small **↓ Export** badge is injected near each `<table>`. Hovering a table highlights it green.
+- On every page, a small **↓ Export** badge is injected near each `<table>`. Hovering a table highlights it green. (Both the badge and the highlight can be turned off in **Settings** — see below.)
+- You can also **right-click a table** and choose **“Export this table”** to open the panel — handy when the badge is hidden.
 - Click a badge to open a floating panel (rendered in a Shadow DOM, so page styles can't interfere) with three tabs:
   - **Preview** — first rows of the table, detected input locale → chosen output format, and quick-export buttons.
   - **Format** —
@@ -17,6 +18,15 @@ A Chrome extension to find any table on any website, select it, and export it as
 - Tables added dynamically (SPAs, lazy-load, infinite scroll) are picked up automatically via a `MutationObserver`.
 - Tables inside `<iframe>`s are supported — the content script runs in every frame (`all_frames`), so each frame badges its own tables (including ones that load late).
 - Clicking outside the panel dismisses it. Only one panel is open at a time.
+
+## Settings
+
+Open the options page via `chrome://extensions` → Table Fetcher → **Details** → **Extension options** (or right-click the extension and choose **Options**). Two toggles, both on by default:
+
+- **Show the “↓ Export” button on tables** — turn the inline badge off if you prefer a cleaner page; you can still export via right-click.
+- **Highlight tables on hover** — turn off the green outline.
+
+Changes apply to open tabs immediately.
 
 ## Development
 

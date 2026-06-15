@@ -19,10 +19,35 @@ const BADGE_STYLE = `
   }
   .tf-badge:hover { background: #2563eb; }
   .tf-highlight { outline: 2px solid #4ade80 !important; outline-offset: 1px; }
+  /* Settings toggles — classes are set on <html> from stored preferences */
+  html.tf-no-badge .tf-badge { display: none !important; }
+  html.tf-no-highlight .tf-highlight { outline: none !important; }
 `;
+
+// Setting keys + defaults (both features on by default)
+const SETTINGS_DEFAULTS = { tfShowBadge: true, tfShowHighlight: true };
 
 function findTables(root) {
   return Array.from(root.querySelectorAll('table')).filter(t => !t.hasAttribute('data-tf-skip'));
+}
+
+// Walk up from an element to the nearest enclosing <table>, or null.
+function findEnclosingTable(el) {
+  let node = el;
+  while (node && node.nodeType === 1) {
+    if (node.tagName === 'TABLE') return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+// Reflect badge/highlight preferences as classes on <html> (CSS does the hiding,
+// so toggling is instant and fully reversible without touching injected nodes).
+function applyVisibilitySettings(settings) {
+  const root = document.documentElement;
+  if (!root) return;
+  root.classList.toggle('tf-no-badge', settings.tfShowBadge === false);
+  root.classList.toggle('tf-no-highlight', settings.tfShowHighlight === false);
 }
 
 function injectBadge(table, onClick) {
@@ -88,6 +113,9 @@ function handleTableClick(table) {
   }, 50);
 }
 
+// The table under the most recent right-click, for the context-menu action.
+let lastContextTable = null;
+
 function init() {
   // Inject global badge styles
   if (!document.getElementById('tf-global-styles')) {
@@ -96,6 +124,17 @@ function init() {
     style.textContent = BADGE_STYLE;
     document.head.appendChild(style);
   }
+
+  // Apply saved badge/highlight preferences, and keep them live.
+  chrome.storage.sync.get(SETTINGS_DEFAULTS, (settings) => {
+    applyVisibilitySettings(settings);
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync') return;
+    if ('tfShowBadge' in changes || 'tfShowHighlight' in changes) {
+      chrome.storage.sync.get(SETTINGS_DEFAULTS, (settings) => applyVisibilitySettings(settings));
+    }
+  });
 
   // Inject badges on all existing tables
   findTables(document).forEach(t => injectBadge(t, handleTableClick));
@@ -115,6 +154,19 @@ function init() {
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
+
+  // Track the table under the cursor on right-click so the context-menu action
+  // (handled in the background service worker) knows which table to open.
+  document.addEventListener('contextmenu', (e) => {
+    lastContextTable = findEnclosingTable(e.target);
+  }, true);
+
+  // The background service worker tells us when the user picks "Export this table".
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'tf-open-panel' && lastContextTable) {
+      handleTableClick(lastContextTable);
+    }
+  });
 }
 
 // Auto-run as a content script, but never during Jest tests
@@ -126,4 +178,7 @@ if (typeof process === 'undefined' || !process.env.JEST_WORKER_ID) {
   }
 }
 
-module.exports = { findTables, injectBadge, handleTableClick, BADGE_ATTR };
+module.exports = {
+  findTables, injectBadge, handleTableClick, BADGE_ATTR,
+  findEnclosingTable, applyVisibilitySettings, SETTINGS_DEFAULTS,
+};
