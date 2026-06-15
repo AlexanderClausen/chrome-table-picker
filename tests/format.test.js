@@ -1,4 +1,4 @@
-const { detectLocale, parseNumber, formatNumber } = require('../src/format');
+const { detectLocale, parseNumber, formatNumber, parseDate, formatDate } = require('../src/format');
 
 describe('detectLocale', () => {
   test('detects German from dot-thousands comma-decimal', () => {
@@ -90,5 +90,46 @@ describe('formatNumber', () => {
   test('formats integer with no trailing decimal', () => {
     const settings = { thousandsSep: '', decimalSep: '.', currency: 'strip' };
     expect(formatNumber(1234, settings)).toBe('1234');
+  });
+});
+
+describe('parseDate', () => {
+  test('parses DD.MM.YYYY', () => {
+    expect(parseDate('12.06.2024')).toEqual({ y: 2024, m: 6, d: 12 });
+  });
+  test('parses MM/DD/YYYY', () => {
+    expect(parseDate('06/12/2024')).toEqual({ y: 2024, m: 6, d: 12 });
+  });
+  test('parses YYYY-MM-DD (ISO)', () => {
+    expect(parseDate('2024-06-12')).toEqual({ y: 2024, m: 6, d: 12 });
+  });
+  test('parses DD/MM/YYYY', () => {
+    expect(parseDate('12/06/2024')).toEqual({ y: 2024, m: 6, d: 12 });
+  });
+  test('parses German long-form', () => {
+    expect(parseDate('12. Juni 2024')).toEqual({ y: 2024, m: 6, d: 12 });
+  });
+  test('returns null for non-date', () => {
+    expect(parseDate('hello')).toBeNull();
+    expect(parseDate('1234.56')).toBeNull();
+  });
+});
+
+describe('formatDate', () => {
+  const ymd = { y: 2024, m: 6, d: 12 };
+  test('formats to YYYY-MM-DD', () => {
+    expect(formatDate(ymd, 'YYYY-MM-DD')).toBe('2024-06-12');
+  });
+  test('formats to DD.MM.YYYY', () => {
+    expect(formatDate(ymd, 'DD.MM.YYYY')).toBe('12.06.2024');
+  });
+  test('formats to DD/MM/YYYY', () => {
+    expect(formatDate(ymd, 'DD/MM/YYYY')).toBe('12/06/2024');
+  });
+  test('formats to MM/DD/YYYY', () => {
+    expect(formatDate(ymd, 'MM/DD/YYYY')).toBe('06/12/2024');
+  });
+  test('zero-pads single-digit day and month', () => {
+    expect(formatDate({ y: 2024, m: 1, d: 5 }, 'DD.MM.YYYY')).toBe('05.01.2024');
   });
 });

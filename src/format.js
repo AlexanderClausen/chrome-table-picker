@@ -102,4 +102,51 @@ function formatNumber(n, outputSettings) {
   return neg ? `-${result}` : result;
 }
 
-module.exports = { detectLocale, stripCurrency, parseNumber, formatNumber };
+const DE_MONTHS = ['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
+
+function parseDate(raw) {
+  const s = String(raw).trim();
+
+  // ISO: YYYY-MM-DD
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+
+  // DD.MM.YYYY
+  m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (m) return { y: +m[3], m: +m[2], d: +m[1] };
+
+  // MM/DD/YYYY or DD/MM/YYYY — disambiguate when possible
+  m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) {
+    const a = +m[1], b = +m[2];
+    if (a > 12) return { y: +m[3], m: b, d: a };   // a can only be day → DD/MM
+    if (b > 12) return { y: +m[3], m: a, d: b };   // b can only be day → MM/DD
+    // Both ≤ 12: if a > b default to DD/MM, else MM/DD
+    if (a > b) return { y: +m[3], m: b, d: a };    // DD/MM
+    return { y: +m[3], m: a, d: b };                // MM/DD
+  }
+
+  // German long-form: "12. Juni 2024"
+  m = s.match(/^(\d{1,2})\.\s+([A-Za-zä-ü]+)\s+(\d{4})$/i);
+  if (m) {
+    const idx = DE_MONTHS.indexOf(m[2].toLowerCase());
+    if (idx !== -1) return { y: +m[3], m: idx + 1, d: +m[1] };
+  }
+
+  return null;
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function formatDate(ymd, dateFormat) {
+  const { y, m, d } = ymd;
+  switch (dateFormat) {
+    case 'YYYY-MM-DD': return `${y}-${pad(m)}-${pad(d)}`;
+    case 'DD.MM.YYYY': return `${pad(d)}.${pad(m)}.${y}`;
+    case 'DD/MM/YYYY': return `${pad(d)}/${pad(m)}/${y}`;
+    case 'MM/DD/YYYY': return `${pad(m)}/${pad(d)}/${y}`;
+    default:           return `${y}-${pad(m)}-${pad(d)}`;
+  }
+}
+
+module.exports = { detectLocale, stripCurrency, parseNumber, formatNumber, parseDate, formatDate };
