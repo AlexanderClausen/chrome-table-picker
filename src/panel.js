@@ -34,7 +34,6 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   shadow.appendChild(panelEl);
 
   document.body.insertAdjacentElement('beforeend', host);
-  positionPanel(host, anchorEl);
 
   // --- Render ---
   function render() {
@@ -47,6 +46,8 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     else if (currentTab === 'format') body.appendChild(renderFormatTab());
     else body.appendChild(renderExportTab());
     panelEl.appendChild(body);
+    // Re-clamp position now that the panel's real height is known
+    positionPanel(host, anchorEl);
   }
 
   function renderHeader() {
@@ -423,9 +424,10 @@ function positionPanel(host, anchorEl) {
   }
   left = Math.max(margin, Math.min(left, viewportW - PANEL_WIDTH - margin));
 
-  // Clamp top so the panel doesn't start off the bottom/top edge.
+  // Clamp top so the panel's full (possibly capped) height stays on-screen.
+  const panelH = host.getBoundingClientRect().height || 0;
   let top = Math.max(margin, rect.top);
-  if (viewportH) top = Math.min(top, viewportH - margin);
+  if (viewportH) top = Math.min(top, Math.max(margin, viewportH - panelH - margin));
 
   host.style.position = 'fixed';
   host.style.top = `${top}px`;
