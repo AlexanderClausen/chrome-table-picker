@@ -4,36 +4,43 @@ const { createPanel } = require('./panel');
 const { detectLocale, DEFAULT_OUTPUT } = require('./format');
 const { tableToMatrix } = require('./export');
 
-const BADGE_ATTR = 'data-tf-injected';
-
 const BADGE_STYLE = `
-  .tf-wrap { position: relative; display: block; width: 100%; }
-  .tf-badge {
-    /* Sit just INSIDE the top-right corner so an overflow-clipping ancestor
-       can't cut the badge off (a negative top got clipped on some grids). */
-    position: absolute; top: 3px; right: 3px;
+  /* A single shared, page-level overlay button positioned over the hovered
+     table. It is NOT injected into the table's DOM (no wrapping/re-parenting),
+     so the host page's own clicks and layout are never disturbed. */
+  .tf-export-overlay {
+    position: fixed; display: none;
     background: #3b82f6; color: #fff;
-    font-size: 11px; font-family: sans-serif;
+    font: 600 11px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
     padding: 3px 9px; border-radius: 10px;
     cursor: pointer; z-index: 2147483646;
     border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.45);
     transition: background 0.15s;
   }
-  .tf-badge:hover { background: #2563eb; }
+  .tf-export-overlay:hover { background: #2563eb; }
   /* outline-offset is NEGATIVE so the frame is drawn just inside the table edge,
-     where it survives clipping by a scroll/overflow container (a positive,
-     outside offset was being clipped away entirely). */
+     where it survives clipping by a scroll/overflow container. */
   .tf-highlight { outline: 2px solid #4ade80 !important; outline-offset: -2px !important; }
   /* Settings toggles — classes are set on <html> from stored preferences */
-  html.tf-no-badge .tf-badge { display: none !important; }
+  html.tf-no-badge .tf-export-overlay { display: none !important; }
   html.tf-no-highlight .tf-highlight { outline: none !important; }
 `;
 
 // Setting keys + defaults (both features on by default)
 const SETTINGS_DEFAULTS = { tfShowBadge: true, tfShowHighlight: true };
 
+// Tables we should NOT offer to export: explicitly opted out, or layout tables
+// (role=presentation/none) which are used purely for page structure.
+function isExcludedTable(table) {
+  if (!table || table.tagName !== 'TABLE') return true;
+  if (table.hasAttribute('data-tf-skip')) return true;
+  const role = (table.getAttribute('role') || '').toLowerCase();
+  if (role === 'presentation' || role === 'none') return true;
+  return false;
+}
+
 function findTables(root) {
-  return Array.from(root.querySelectorAll('table')).filter(t => !t.hasAttribute('data-tf-skip'));
+  return Array.from(root.querySelectorAll('table')).filter(t => !isExcludedTable(t));
 }
 
 // Walk up from an element to the nearest enclosing <table>, or null.
@@ -108,29 +115,62 @@ function maybeShowPasteReminder() {
   });
 }
 
-function injectBadge(table, onClick) {
-  if (table.hasAttribute(BADGE_ATTR)) return;
-  table.setAttribute(BADGE_ATTR, '');
+// --- Shared overlay badge (one element, reused for whichever table is hovered) ---
+let overlayBadge = null;
+let currentHoverTable = null;
 
-  // Wrap table in relative container
-  const wrap = document.createElement('div');
-  wrap.className = 'tf-wrap';
-  table.parentNode.insertBefore(wrap, table);
-  wrap.appendChild(table);
-
-  // Inject badge
+function getOverlayBadge() {
+  if (overlayBadge && document.documentElement.contains(overlayBadge)) return overlayBadge;
   const badge = document.createElement('button');
-  badge.className = 'tf-badge';
+  badge.className = 'tf-export-overlay';
   badge.textContent = '↓ Export';
   badge.addEventListener('click', (e) => {
+    e.preventDefault();
     e.stopPropagation();
-    onClick(table);
+    if (currentHoverTable) handleTableClick(currentHoverTable);
   });
-  wrap.appendChild(badge);
+  (document.body || document.documentElement).appendChild(badge);
+  overlayBadge = badge;
+  return badge;
+}
 
-  // Hover highlight
-  table.addEventListener('mouseenter', () => table.classList.add('tf-highlight'));
-  table.addEventListener('mouseleave', () => table.classList.remove('tf-highlight'));
+function setHighlight(table) {
+  if (currentHoverTable && currentHoverTable !== table) currentHoverTable.classList.remove('tf-highlight');
+  if (table) table.classList.add('tf-highlight');
+}
+
+// Show the overlay anchored to the table's top-right corner (viewport coords,
+// since the badge is position:fixed). No change to the table's own DOM.
+function showBadgeForTable(table) {
+  const badge = getOverlayBadge();
+  setHighlight(table);
+  currentHoverTable = table;
+  badge.style.display = 'block';
+  const rect = table.getBoundingClientRect();
+  const bw = badge.offsetWidth || 64;
+  const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+  let left = rect.right - bw - 6;
+  let top = rect.top + 6;
+  if (vw) left = Math.max(4, Math.min(left, vw - bw - 4));
+  left = Math.max(4, left);
+  top = Math.max(4, top);
+  badge.style.left = `${left}px`;
+  badge.style.top = `${top}px`;
+}
+
+function hideOverlayBadge() {
+  if (overlayBadge) overlayBadge.style.display = 'none';
+  if (currentHoverTable) currentHoverTable.classList.remove('tf-highlight');
+  currentHoverTable = null;
+}
+
+// Delegated hover handler: show the badge over whatever badgeable table is under
+// the cursor; keep it while hovering the badge; hide otherwise.
+function onDocMouseOver(e) {
+  if (overlayBadge && (e.target === overlayBadge || overlayBadge.contains(e.target))) return;
+  const table = findEnclosingTable(e.target);
+  if (table && !isExcludedTable(table)) showBadgeForTable(table);
+  else hideOverlayBadge();
 }
 
 let activePanel = null;
@@ -197,24 +237,13 @@ function init() {
     }
   });
 
-  // Inject badges on all existing tables
-  findTables(document).forEach(t => injectBadge(t, handleTableClick));
-
-  // Watch for new tables
-  const observer = new MutationObserver((mutations) => {
-    for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType !== 1) continue;
-        if (node.tagName === 'TABLE' && !node.hasAttribute('data-tf-skip')) {
-          injectBadge(node, handleTableClick);
-        }
-        if (node.querySelectorAll) {
-          findTables(node).forEach(t => injectBadge(t, handleTableClick));
-        }
-      }
-    }
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
+  // Show the export badge on hover via event delegation — no DOM mutation of the
+  // page's tables, so host-page clicks/layout are never disturbed. This also
+  // covers dynamically-added tables for free (no MutationObserver needed).
+  document.addEventListener('mouseover', onDocMouseOver, true);
+  // The fixed badge would otherwise drift on scroll/resize — just hide it.
+  window.addEventListener('scroll', hideOverlayBadge, true);
+  window.addEventListener('resize', hideOverlayBadge);
 
   // Track the table under the cursor on right-click so the context-menu action
   // (handled in the background service worker) knows which table to open.
@@ -240,7 +269,8 @@ if (typeof process === 'undefined' || !process.env.JEST_WORKER_ID) {
 }
 
 module.exports = {
-  findTables, injectBadge, handleTableClick, BADGE_ATTR,
+  findTables, isExcludedTable, handleTableClick,
   findEnclosingTable, applyVisibilitySettings, SETTINGS_DEFAULTS,
+  showBadgeForTable, hideOverlayBadge, getOverlayBadge,
   isGoogleSheetsUrl, showPasteBanner,
 };

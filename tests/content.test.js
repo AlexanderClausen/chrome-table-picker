@@ -1,4 +1,7 @@
-const { findTables, injectBadge, BADGE_ATTR } = require('../src/content');
+const {
+  findTables, isExcludedTable,
+  showBadgeForTable, hideOverlayBadge,
+} = require('../src/content');
 
 function makeTable(rows = 2, cols = 2) {
   const table = document.createElement('table');
@@ -34,41 +37,73 @@ describe('findTables', () => {
     document.body.appendChild(makeTable());
     expect(findTables(document).length).toBe(1);
   });
+
+  test('excludes layout tables (role=presentation/none)', () => {
+    const t = makeTable();
+    t.setAttribute('role', 'presentation');
+    document.body.appendChild(t);
+    document.body.appendChild(makeTable());
+    expect(findTables(document).length).toBe(1);
+  });
 });
 
-describe('injectBadge', () => {
-  afterEach(() => { document.body.innerHTML = ''; });
+describe('isExcludedTable', () => {
+  test('excludes data-tf-skip and layout tables, allows normal tables', () => {
+    const normal = makeTable();
+    expect(isExcludedTable(normal)).toBe(false);
 
-  test('wraps table in a relative-position wrapper', () => {
+    const skip = makeTable(); skip.setAttribute('data-tf-skip', '');
+    expect(isExcludedTable(skip)).toBe(true);
+
+    const presentation = makeTable(); presentation.setAttribute('role', 'presentation');
+    expect(isExcludedTable(presentation)).toBe(true);
+
+    const none = makeTable(); none.setAttribute('role', 'none');
+    expect(isExcludedTable(none)).toBe(true);
+  });
+});
+
+describe('overlay badge (no DOM mutation of the page table)', () => {
+  afterEach(() => { hideOverlayBadge(); document.body.innerHTML = ''; });
+
+  test('does not wrap or re-parent the table', () => {
     const table = makeTable();
     document.body.appendChild(table);
-    injectBadge(table, () => {});
-    expect(table.parentElement.classList.contains('tf-wrap')).toBe(true);
+    const originalParent = table.parentElement;
+    showBadgeForTable(table);
+    expect(table.parentElement).toBe(originalParent); // table untouched
   });
 
-  test('adds a badge element inside the wrapper', () => {
-    const table = makeTable();
-    document.body.appendChild(table);
-    injectBadge(table, () => {});
-    expect(table.parentElement.querySelector('.tf-badge')).not.toBeNull();
+  test('shows a single shared overlay and highlights the hovered table', () => {
+    const t1 = makeTable();
+    const t2 = makeTable();
+    document.body.appendChild(t1);
+    document.body.appendChild(t2);
+    showBadgeForTable(t1);
+    expect(document.querySelectorAll('.tf-export-overlay').length).toBe(1);
+    expect(t1.classList.contains('tf-highlight')).toBe(true);
+    // Moving to another table reuses the same badge and moves the highlight
+    showBadgeForTable(t2);
+    expect(document.querySelectorAll('.tf-export-overlay').length).toBe(1);
+    expect(t1.classList.contains('tf-highlight')).toBe(false);
+    expect(t2.classList.contains('tf-highlight')).toBe(true);
   });
 
-  test('does not inject badge twice on same table', () => {
-    const table = makeTable();
+  test('clicking the overlay opens the panel for the hovered table', () => {
+    const table = makeTable(3, 3);
     document.body.appendChild(table);
-    const cb = jest.fn();
-    injectBadge(table, cb);
-    injectBadge(table, cb);
-    expect(table.parentElement.querySelectorAll('.tf-badge').length).toBe(1);
+    showBadgeForTable(table);
+    document.querySelector('.tf-export-overlay').click();
+    expect(document.body.querySelector('#tf-host')).not.toBeNull();
   });
 
-  test('calls callback when badge is clicked', () => {
+  test('hideOverlayBadge hides it and clears the highlight', () => {
     const table = makeTable();
     document.body.appendChild(table);
-    const cb = jest.fn();
-    injectBadge(table, cb);
-    table.parentElement.querySelector('.tf-badge').click();
-    expect(cb).toHaveBeenCalledWith(table);
+    showBadgeForTable(table);
+    hideOverlayBadge();
+    expect(document.querySelector('.tf-export-overlay').style.display).toBe('none');
+    expect(table.classList.contains('tf-highlight')).toBe(false);
   });
 });
 

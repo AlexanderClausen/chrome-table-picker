@@ -4,8 +4,9 @@ A Chrome extension to find any table on any website, select it, and export it as
 
 ## How it works
 
-- On every page, a small **↓ Export** badge is injected near each `<table>`. Hovering a table highlights it green. (Both the badge and the highlight can be turned off in **Settings** — see below.)
-- You can also **right-click a table** and choose **“Export this table”** to open the panel — handy when the badge is hidden.
+- Hovering a `<table>` highlights it green and shows a small **↓ Export** button at its top-right corner. The button is a single shared overlay positioned over the table — the page's own DOM is never modified (no wrapping/re-parenting), so site interactions like clicking links inside a table keep working. (Both the button and the highlight can be turned off in **Settings** — see below.)
+- You can also **right-click a table** and choose **“Export this table”** to open the panel — handy when the button is hidden.
+- Layout tables (`role="presentation"`/`"none"`) are ignored, so structural tables (e.g. some web-app shells) don't get an export button.
 - Click a badge to open a floating panel (rendered in a Shadow DOM, so page styles can't interfere) with three tabs:
   - **Preview** — first rows of the table, detected input locale → chosen output format, and quick-export buttons.
   - **Format** —
@@ -16,7 +17,7 @@ A Chrome extension to find any table on any website, select it, and export it as
     - **Download CSV** (UTF-8 BOM) and **Copy to Clipboard** (TSV) apply your chosen *output* formatting.
     - **Download XLSX** ignores the output formatting and writes native typed cells — numbers as real numbers, dates as real dates — so Excel/Sheets render them in the *viewer's* own locale automatically and they're immediately usable in formulas.
     - **Open in Google Sheets** copies the table and opens a fresh blank spreadsheet (`sheets.new`) in a new tab. A green reminder banner appears in that tab telling you to press **Cmd/Ctrl+V** to paste. No setup beyond being signed into Google. (A fully automatic "create + fill via the Sheets API" version is possible but needs a one-time Google Cloud OAuth setup, so this paste-based flow is used instead.)
-- Tables added dynamically (SPAs, lazy-load, infinite scroll) are picked up automatically via a `MutationObserver`.
+- Tables added dynamically (SPAs, lazy-load, infinite scroll) work automatically — the button appears on hover no matter when the table loaded (hover detection is delegated at the document level).
 - Tables inside `<iframe>`s are supported — the content script runs in every frame (`all_frames`), so each frame badges its own tables (including ones that load late).
 - Clicking outside the panel dismisses it. Only one panel is open at a time.
 
