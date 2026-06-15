@@ -51,9 +51,21 @@ function injectBadge(table, onClick) {
 }
 
 let activePanel = null;
+let pendingOutsideTimer = null;   // setTimeout id for the not-yet-registered outside-click listener
+let removeOutsideListener = null; // tears down the currently-registered outside-click listener
+
+// Close the active panel and clean up its outside-click listener / pending timer.
+// Safe to call when nothing is open.
+function closeActivePanel() {
+  if (pendingOutsideTimer !== null) { clearTimeout(pendingOutsideTimer); pendingOutsideTimer = null; }
+  if (removeOutsideListener) { removeOutsideListener(); removeOutsideListener = null; }
+  if (activePanel) { activePanel.destroy(); activePanel = null; }
+}
 
 function handleTableClick(table) {
-  if (activePanel) { activePanel.destroy(); activePanel = null; }
+  // Replacing any existing panel — tear it (and its listener) down first so
+  // listeners from prior panels never leak.
+  closeActivePanel();
 
   const matrix = tableToMatrix(table);
   const allCells = matrix.flat();
@@ -65,12 +77,15 @@ function handleTableClick(table) {
   function onOutsideClick(e) {
     const host = document.getElementById('tf-host');
     if (host && !host.contains(e.target)) {
-      if (activePanel) { activePanel.destroy(); activePanel = null; }
-      document.removeEventListener('click', onOutsideClick, true);
+      closeActivePanel();
     }
   }
   // Slight delay so the badge click that opened the panel doesn't immediately close it
-  setTimeout(() => document.addEventListener('click', onOutsideClick, true), 50);
+  pendingOutsideTimer = setTimeout(() => {
+    pendingOutsideTimer = null;
+    document.addEventListener('click', onOutsideClick, true);
+    removeOutsideListener = () => document.removeEventListener('click', onOutsideClick, true);
+  }, 50);
 }
 
 function init() {

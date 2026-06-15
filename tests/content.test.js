@@ -94,4 +94,35 @@ describe('handleTableClick', () => {
     handleTableClick(t2);
     expect(document.body.querySelectorAll('#tf-host').length).toBe(1);
   });
+
+  test('does not leak outside-click listeners when panels are replaced', () => {
+    jest.useFakeTimers();
+    const addSpy = jest.spyOn(document, 'addEventListener');
+    const removeSpy = jest.spyOn(document, 'removeEventListener');
+    const clickListeners = () =>
+      addSpy.mock.calls.filter(c => c[0] === 'click').length -
+      removeSpy.mock.calls.filter(c => c[0] === 'click').length;
+
+    const t1 = makeTable(2, 2);
+    const t2 = makeTable(2, 2);
+    document.body.appendChild(t1);
+    document.body.appendChild(t2);
+
+    // Open A, then replace with B before A's listener even registers.
+    handleTableClick(t1);
+    handleTableClick(t2);
+    jest.runAllTimers(); // fire the (single) pending 50ms timer
+
+    // Only one outside-click listener should be live (B's); A's pending timer was cancelled.
+    expect(clickListeners()).toBe(1);
+
+    // Clicking outside closes the panel and removes the listener — net zero live listeners.
+    document.body.click();
+    expect(document.body.querySelector('#tf-host')).toBeNull();
+    expect(clickListeners()).toBe(0);
+
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
+    jest.useRealTimers();
+  });
 });
