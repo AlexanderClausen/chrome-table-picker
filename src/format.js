@@ -43,4 +43,63 @@ function detectLocale(cells) {
   return { locale, confidence: topScore / total };
 }
 
-module.exports = { detectLocale, stripCurrency };
+function parseNumber(raw, locale) {
+  let s = String(raw).trim();
+  const neg = s.startsWith('-');
+  if (neg) s = s.slice(1);
+
+  // Normalise to plain float string based on locale
+  switch (locale) {
+    case 'german':
+      s = s.replace(/\./g, '').replace(',', '.');
+      break;
+    case 'english':
+      s = s.replace(/,/g, '');
+      break;
+    case 'swiss':
+      s = s.replace(/'/g, '');
+      break;
+    case 'french':
+      s = s.replace(/ /g, '').replace(',', '.');
+      break;
+    default: // international or unknown
+      s = s.replace(/,/g, '');
+  }
+
+  const n = parseFloat(s);
+  if (isNaN(n)) return null;
+  return neg ? -n : n;
+}
+
+function formatNumber(n, outputSettings) {
+  const { thousandsSep, decimalSep } = outputSettings;
+  const abs = Math.abs(n);
+  const neg = n < 0;
+
+  // Convert to string and remove trailing zeros
+  let str = String(abs);
+
+  // If it has scientific notation, convert it
+  if (str.includes('e')) {
+    str = abs.toFixed(10);
+  }
+
+  // Strip trailing zeros after decimal point
+  if (str.includes('.')) {
+    str = str.replace(/\.?0+$/, '');
+  }
+
+  const parts = str.split('.');
+  let intPart = parts[0];
+  const fracPart = parts[1] || '';
+
+  // Insert thousands separator
+  if (thousandsSep) {
+    intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, thousandsSep);
+  }
+
+  const result = fracPart ? `${intPart}${decimalSep}${fracPart}` : intPart;
+  return neg ? `-${result}` : result;
+}
+
+module.exports = { detectLocale, stripCurrency, parseNumber, formatNumber };

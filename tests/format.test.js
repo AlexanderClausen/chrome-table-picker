@@ -1,4 +1,4 @@
-const { detectLocale } = require('../src/format');
+const { detectLocale, parseNumber, formatNumber } = require('../src/format');
 
 describe('detectLocale', () => {
   test('detects German from dot-thousands comma-decimal', () => {
@@ -44,5 +44,51 @@ describe('detectLocale', () => {
   test('ignores empty and non-numeric cells', () => {
     const result = detectLocale(['', 'n/a', '1.234,56', 'some text']);
     expect(result.locale).toBe('german');
+  });
+});
+
+describe('parseNumber', () => {
+  test('parses German number to float', () => {
+    expect(parseNumber('1.234.567,89', 'german')).toBeCloseTo(1234567.89);
+  });
+  test('parses English number to float', () => {
+    expect(parseNumber('1,234,567.89', 'english')).toBeCloseTo(1234567.89);
+  });
+  test('parses Swiss number to float', () => {
+    expect(parseNumber("1'234'567.89", 'swiss')).toBeCloseTo(1234567.89);
+  });
+  test('parses French number to float', () => {
+    expect(parseNumber('1 234 567,89', 'french')).toBeCloseTo(1234567.89);
+  });
+  test('parses international number to float', () => {
+    expect(parseNumber('1234567.89', 'international')).toBeCloseTo(1234567.89);
+  });
+  test('handles negative numbers', () => {
+    expect(parseNumber('-1.234,56', 'german')).toBeCloseTo(-1234.56);
+  });
+  test('returns null for non-numeric input', () => {
+    expect(parseNumber('hello', 'german')).toBeNull();
+  });
+  test('parses integer with no decimal', () => {
+    expect(parseNumber('1.234', 'german')).toBeCloseTo(1234);
+  });
+});
+
+describe('formatNumber', () => {
+  test('formats to international (no thousands, dot decimal)', () => {
+    const settings = { thousandsSep: '', decimalSep: '.', currency: 'strip' };
+    expect(formatNumber(1234567.89, settings)).toBe('1234567.89');
+  });
+  test('formats to German', () => {
+    const settings = { thousandsSep: '.', decimalSep: ',', currency: 'strip' };
+    expect(formatNumber(1234567.89, settings)).toBe('1.234.567,89');
+  });
+  test('formats to Swiss', () => {
+    const settings = { thousandsSep: "'", decimalSep: '.', currency: 'strip' };
+    expect(formatNumber(1234567.89, settings)).toBe("1'234'567.89");
+  });
+  test('formats integer with no trailing decimal', () => {
+    const settings = { thousandsSep: '', decimalSep: '.', currency: 'strip' };
+    expect(formatNumber(1234, settings)).toBe('1234');
   });
 });
