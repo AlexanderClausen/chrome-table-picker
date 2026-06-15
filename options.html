@@ -34,6 +34,15 @@
     .option label { cursor: pointer; }
     .option .name { font-size: 13px; color: #1e293b; font-weight: 600; }
     .option .desc { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .option.field { display: block; }
+    .option.field .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .option.field input[type="number"],
+    .option.field select {
+      font: inherit; font-size: 12px; color: #1e293b;
+      border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px;
+      background: #fff; cursor: pointer;
+    }
+    .option.field input[type="number"] { width: 72px; cursor: text; }
     .saved { font-size: 11px; color: #059669; height: 14px; margin-top: 12px; transition: opacity 0.2s; opacity: 0; }
     .saved.show { opacity: 1; }
     .hint { font-size: 11px; color: #94a3b8; margin-top: 16px; line-height: 1.5; }
@@ -58,6 +67,39 @@
         <div class="name">Highlight tables on hover</div>
         <div class="desc">Draws a green outline around a table when you move the mouse over it.</div>
       </label>
+    </div>
+
+    <div class="option field">
+      <div class="row">
+        <label for="tfPreviewRows">
+          <div class="name">Preview rows</div>
+          <div class="desc">How many data rows to show in the panel preview.</div>
+        </label>
+        <input type="number" id="tfPreviewRows" min="1" max="100" step="1" />
+      </div>
+    </div>
+
+    <div class="option field">
+      <div class="row">
+        <label for="tfPreviewFormat">
+          <div class="name">Preview shows</div>
+          <div class="desc">Whether the preview displays raw page values or the formatted output.</div>
+        </label>
+        <select id="tfPreviewFormat">
+          <option value="input">Input (as on page)</option>
+          <option value="output">Output (formatted)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="option field">
+      <div class="row">
+        <label for="tfPanelWidth">
+          <div class="name">Popup width (px)</div>
+          <div class="desc">Width of the export panel. Wider helps with many-column tables.</div>
+        </label>
+        <input type="number" id="tfPanelWidth" min="200" max="640" step="10" />
+      </div>
     </div>
 
     <div class="saved" id="saved">Saved ✓</div>

@@ -1,8 +1,19 @@
 'use strict';
 
-// Both features default to on.
-const DEFAULTS = { tfShowBadge: true, tfShowHighlight: true };
-const KEYS = Object.keys(DEFAULTS);
+// All settings with their defaults and how each maps to a control.
+const DEFAULTS = {
+  tfShowBadge: true,
+  tfShowHighlight: true,
+  tfPreviewRows: 5,
+  tfPreviewFormat: 'input',
+  tfPanelWidth: 260,
+};
+
+// Per-key validation for numeric fields.
+const RANGES = {
+  tfPreviewRows: { min: 1, max: 100 },
+  tfPanelWidth: { min: 200, max: 640 },
+};
 
 const savedEl = document.getElementById('saved');
 let savedTimer = null;
@@ -13,19 +24,32 @@ function flashSaved() {
   savedTimer = setTimeout(() => savedEl.classList.remove('show'), 1200);
 }
 
-// Load current values into the checkboxes.
+function clampInt(value, key) {
+  const r = RANGES[key];
+  let n = Math.round(Number(value));
+  if (!Number.isFinite(n)) n = DEFAULTS[key];
+  return Math.max(r.min, Math.min(r.max, n));
+}
+
+// Load current values into the controls.
 chrome.storage.sync.get(DEFAULTS, (settings) => {
-  for (const key of KEYS) {
-    const box = document.getElementById(key);
-    if (box) box.checked = settings[key] !== false;
+  for (const key of Object.keys(DEFAULTS)) {
+    const el = document.getElementById(key);
+    if (!el) continue;
+    if (el.type === 'checkbox') el.checked = settings[key] !== false;
+    else el.value = settings[key];
   }
 });
 
 // Persist on change.
-for (const key of KEYS) {
-  const box = document.getElementById(key);
-  if (!box) continue;
-  box.addEventListener('change', () => {
-    chrome.storage.sync.set({ [key]: box.checked }, flashSaved);
+for (const key of Object.keys(DEFAULTS)) {
+  const el = document.getElementById(key);
+  if (!el) continue;
+  el.addEventListener('change', () => {
+    let value;
+    if (el.type === 'checkbox') value = el.checked;
+    else if (el.type === 'number') { value = clampInt(el.value, key); el.value = value; }
+    else value = el.value;
+    chrome.storage.sync.set({ [key]: value }, flashSaved);
   });
 }

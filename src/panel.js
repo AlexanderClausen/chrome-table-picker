@@ -14,16 +14,10 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   let outputCustom = false;                                  // output individual controls expanded
   let currentTab = 'preview';
   let destroyed = false;
-
-  // Load persisted output settings
-  chrome.storage.sync.get(['tfOutputSettings'], (result) => {
-    if (destroyed) return; // panel was closed before storage resolved
-    if (result.tfOutputSettings) {
-      outputSettings = { ...outputSettings, ...result.tfOutputSettings };
-      outputCustom = currentPresetName() === 'custom'; // persisted custom config → show controls
-      render();
-    }
-  });
+  // Display preferences (configurable on the options page; defaults match prior behaviour)
+  let previewRows = 5;            // number of DATA rows shown in the preview
+  let previewFormat = 'input';    // 'input' (raw page values) | 'output' (formatted)
+  let panelWidth = 260;           // popup width in px
 
   // --- Host + Shadow DOM ---
   const host = document.createElement('div');
@@ -42,6 +36,7 @@ function createPanel(anchorEl, matrix, detectedLocale) {
 
   // --- Render ---
   function render() {
+    panelEl.style.width = `${panelWidth}px`;
     panelEl.innerHTML = '';
     panelEl.appendChild(renderHeader());
     panelEl.appendChild(renderTabs());
@@ -51,8 +46,55 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     else if (currentTab === 'format') body.appendChild(renderFormatTab());
     else body.appendChild(renderExportTab());
     panelEl.appendChild(body);
-    // Re-clamp position now that the panel's real height is known
-    positionPanel(host, anchorEl);
+    // Re-clamp position now that the panel's real size is known
+    positionPanel();
+  }
+
+  // Load display + output preferences from storage, then re-render.
+  function loadSettings() {
+    chrome.storage.sync.get(
+      { tfOutputSettings: null, tfPreviewRows: previewRows, tfPreviewFormat: previewFormat, tfPanelWidth: panelWidth },
+      (result) => {
+        if (destroyed) return; // panel was closed before storage resolved
+        if (result && result.tfOutputSettings) {
+          outputSettings = { ...DEFAULT_OUTPUT, ...result.tfOutputSettings };
+          outputCustom = currentPresetName() === 'custom'; // persisted custom config → show controls
+        }
+        if (result && result.tfPreviewRows != null) previewRows = clampInt(result.tfPreviewRows, 1, 100);
+        if (result && result.tfPreviewFormat) previewFormat = result.tfPreviewFormat;
+        if (result && result.tfPanelWidth != null) panelWidth = clampInt(result.tfPanelWidth, 200, 640);
+        render();
+      }
+    );
+  }
+
+  // Clamp an arbitrary stored value to a sane integer range.
+  function clampInt(v, min, max) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return min;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  // Position the popup next to the table, flipping/clamping to stay on screen.
+  function positionPanel() {
+    const rect = anchorEl.getBoundingClientRect();
+    const margin = 8;
+    const viewportW = window.innerWidth || document.documentElement.clientWidth || 0;
+    const viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
+    const w = host.getBoundingClientRect().width || panelWidth;
+
+    let left = rect.right + margin;
+    if (left + w + margin > viewportW) left = rect.left - w - margin; // flip to the left
+    left = Math.max(margin, Math.min(left, Math.max(margin, viewportW - w - margin)));
+
+    const h = host.getBoundingClientRect().height || 0;
+    let top = Math.max(margin, rect.top);
+    if (viewportH) top = Math.min(top, Math.max(margin, viewportH - h - margin));
+
+    host.style.position = 'fixed';
+    host.style.top = `${top}px`;
+    host.style.left = `${left}px`;
+    host.style.zIndex = '2147483647';
   }
 
   function renderHeader() {
@@ -97,32 +139,44 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   function renderPreviewTab() {
     const frag = document.createDocumentFragment();
 
-    // Mini preview table (first 3 rows of matrix)
+    // Mini preview table: header row + `previewRows` data rows, shown in the
+    // selected format (raw input, or normalized output).
     const wrapDiv = document.createElement('div');
     wrapDiv.className = 'tf-preview-wrap';
     const tbl = document.createElement('table');
-    const preview = matrix.slice(0, 3);
+    const shownCount = previewRows + 1; // +1 for the header row
+    const preview = matrix.slice(0, shownCount);
     preview.forEach((rowData, i) => {
       const tr = document.createElement('tr');
       rowData.forEach(cell => {
         const el = document.createElement(i === 0 ? 'th' : 'td');
-        el.textContent = cell;
+        // Header stays raw; data cells reflect the chosen preview format.
+        el.textContent = (i === 0 || previewFormat === 'input')
+          ? cell
+          : normalizeCell(cell, inputSettings, outputSettings);
         tr.appendChild(el);
       });
       tbl.appendChild(tr);
     });
-    if (matrix.length > 3) {
+    if (matrix.length > shownCount) {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = (matrix[0] || []).length;
       td.style.color = '#555';
       td.style.fontSize = '9px';
-      td.textContent = `+ ${matrix.length - 3} more rows…`;
+      td.textContent = `+ ${matrix.length - shownCount} more rows…`;
       tr.appendChild(td);
       tbl.appendChild(tr);
     }
     wrapDiv.appendChild(tbl);
     frag.appendChild(wrapDiv);
+
+    // Tell the user which format the preview is showing.
+    const fmtNote = document.createElement('div');
+    fmtNote.className = 'tf-label';
+    fmtNote.style.marginBottom = '6px';
+    fmtNote.textContent = previewFormat === 'output' ? 'Preview: output format' : 'Preview: input (raw)';
+    frag.appendChild(fmtNote);
 
     // Locale row — built with DOM methods (no innerHTML) since values are dynamic
     const localeRow = document.createElement('div');
@@ -438,36 +492,10 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     host.remove();
   }
 
-  render();
+  render();        // initial paint with defaults (host/panelEl now exist)
+  loadSettings();  // then apply stored preferences and re-render
 
   return { destroy, switchTab };
-}
-
-const PANEL_WIDTH = 260; // keep in sync with .tf-panel width in panel.css
-
-function positionPanel(host, anchorEl) {
-  const rect = anchorEl.getBoundingClientRect();
-  const margin = 8;
-  const viewportW = window.innerWidth || document.documentElement.clientWidth || 0;
-  const viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
-
-  // Prefer placing the panel to the right of the table; if that would overflow
-  // the viewport, flip to the left side, then clamp into view as a last resort.
-  let left = rect.right + margin;
-  if (left + PANEL_WIDTH + margin > viewportW) {
-    left = rect.left - PANEL_WIDTH - margin; // flip to the left of the table
-  }
-  left = Math.max(margin, Math.min(left, viewportW - PANEL_WIDTH - margin));
-
-  // Clamp top so the panel's full (possibly capped) height stays on-screen.
-  const panelH = host.getBoundingClientRect().height || 0;
-  let top = Math.max(margin, rect.top);
-  if (viewportH) top = Math.min(top, Math.max(margin, viewportH - panelH - margin));
-
-  host.style.position = 'fixed';
-  host.style.top = `${top}px`;
-  host.style.left = `${left}px`;
-  host.style.zIndex = '2147483647';
 }
 
 module.exports = { createPanel };

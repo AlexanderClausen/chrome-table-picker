@@ -78,6 +78,50 @@ describe('Preview tab content', () => {
   });
 });
 
+describe('Preview display settings', () => {
+  afterEach(() => { document.body.innerHTML = ''; jest.restoreAllMocks(); });
+
+  function dataRowCount(shadow) {
+    // Count preview rows excluding the header (th) row and any "+ more" row.
+    const rows = Array.from(shadow.querySelectorAll('.tf-preview-wrap tr'));
+    return rows.filter(tr => tr.querySelector('td') && !tr.textContent.includes('more rows')).length;
+  }
+
+  test('honours tfPreviewRows from settings', () => {
+    chrome.storage.sync.get.mockImplementationOnce((keys, cb) => cb({ tfPreviewRows: 1 }));
+    const panel = createPanel(makeAnchor(), MATRIX, 'german');
+    const shadow = document.body.querySelector('#tf-host').shadowRoot;
+    expect(dataRowCount(shadow)).toBe(1); // MATRIX has 2 data rows; only 1 shown
+    expect(shadow.querySelector('.tf-preview-wrap').textContent).toContain('more rows');
+    panel.destroy();
+  });
+
+  test('preview shows raw input by default', () => {
+    const panel = createPanel(makeAnchor(), MATRIX, 'german');
+    const shadow = document.body.querySelector('#tf-host').shadowRoot;
+    expect(shadow.querySelector('.tf-preview-wrap').textContent).toContain('1.234,56');
+    panel.destroy();
+  });
+
+  test('preview shows normalized output when tfPreviewFormat is output', () => {
+    chrome.storage.sync.get.mockImplementationOnce((keys, cb) => cb({ tfPreviewFormat: 'output' }));
+    const panel = createPanel(makeAnchor(), MATRIX, 'german');
+    const shadow = document.body.querySelector('#tf-host').shadowRoot;
+    const text = shadow.querySelector('.tf-preview-wrap').textContent;
+    expect(text).toContain('1234.56'); // German 1.234,56 → international 1234.56
+    expect(text).not.toContain('1.234,56');
+    panel.destroy();
+  });
+
+  test('applies configured popup width', () => {
+    chrome.storage.sync.get.mockImplementationOnce((keys, cb) => cb({ tfPanelWidth: 420 }));
+    const panel = createPanel(makeAnchor(), MATRIX, 'german');
+    const shadow = document.body.querySelector('#tf-host').shadowRoot;
+    expect(shadow.querySelector('.tf-panel').style.width).toBe('420px');
+    panel.destroy();
+  });
+});
+
 describe('Format tab content', () => {
   let panel, shadow;
 

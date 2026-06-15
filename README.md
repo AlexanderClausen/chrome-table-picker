@@ -25,8 +25,11 @@ Open the options page via `chrome://extensions` → Table Fetcher → **Details*
 
 - **Show the “↓ Export” button on tables** — turn the inline badge off if you prefer a cleaner page; you can still export via right-click.
 - **Highlight tables on hover** — turn off the green outline.
+- **Preview rows** — how many data rows the panel preview shows.
+- **Preview shows** — whether the preview displays the raw page values (*input*) or the formatted result (*output*).
+- **Popup width (px)** — width of the export panel; widen it for many-column tables.
 
-Changes apply to open tabs immediately.
+The badge and highlight toggles apply to open tabs immediately. The preview and width settings apply the next time you open a panel.
 
 ## Development
 
