@@ -36,7 +36,7 @@ The badge and highlight toggles apply to open tabs immediately. The preview and 
 
 ```bash
 npm install        # install deps (esbuild, jest, xlsx)
-npm test           # run the Jest test suite (88 tests)
+npm test           # run the Jest test suite
 npm run build      # bundle src/ → dist/content.bundle.js via esbuild
 npm run watch      # rebuild on change
 ```
@@ -49,29 +49,12 @@ npm run watch      # rebuild on change
 4. Click **Load unpacked** and select this project's root directory.
 5. "Table Fetcher" should appear with no errors. Reload it here after each `npm run build`.
 
-## Manual test checklist
-
-**Simple English / international table** — e.g. `https://en.wikipedia.org/wiki/List_of_countries_by_GDP_(nominal)`:
-- [ ] Blue "↓ Export" badges appear near each table
-- [ ] Hovering a table shows a green outline
-- [ ] Clicking a badge opens the floating panel (visible — not off-screen, even for wide tables)
-- [ ] Preview tab shows the first rows
-- [ ] Format tab: clicking a preset updates the live transform preview
-- [ ] Export tab: "Download CSV" downloads a file; open it and confirm the values
-- [ ] Copy → paste into Google Sheets lands values in the correct cells
-- [ ] Clicking outside the panel closes it
-
-**German / Swiss financial table** — any page with numbers like `1.234,56`:
-- [ ] Input locale auto-detected as German/Swiss
-- [ ] Export with International output → numbers become `1234.56`, dates `YYYY-MM-DD`
-- [ ] Output format preference persists after closing and reopening the panel
-
 ## Known limitations
 
 These are deliberate scope boundaries for this version, not bugs:
 
 - **Merged cells (`colspan`/`rowspan`)** are not expanded — each `<td>`/`<th>` maps to one matrix cell, so rows using merged cells may not align column-wise with the header. Most data tables don't use them; financial subtotal/heading rows sometimes do.
-- **Selection is via the badge only.** Clicking the table body itself does not open the panel (avoids interfering with links/buttons inside cells).
+- **Clicking the table body does not open the panel** (avoids interfering with links/buttons inside cells) — use the badge or right-click → “Export this table”.
 - **Headerless tables** export the first row as data (no synthesized `Column 1`, `Column 2` names).
 - **Bundle size is ~1.9 MB**, dominated by the full SheetJS build. A slim SheetJS build could shrink this if needed.
 - **Panel inside a small iframe** is clipped to the iframe's bounds (the panel is appended to the iframe's own document). Badges and exports still work; only the floating panel may be visually cut off in a tiny frame.
