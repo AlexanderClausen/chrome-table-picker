@@ -1,4 +1,4 @@
-const { tableToMatrix } = require('../src/export');
+const { tableToMatrix, matrixToCSV, matrixToTSV } = require('../src/export');
 
 function makeTable(html) {
   const div = document.createElement('div');
@@ -53,5 +53,45 @@ describe('tableToMatrix', () => {
     `);
     // First row is treated as data — no synthesized headers
     expect(tableToMatrix(table)[0]).toEqual(['1', '2']);
+  });
+});
+
+describe('matrixToCSV', () => {
+  test('joins rows with commas and newlines', () => {
+    const matrix = [['Name', 'Value'], ['Apple', '1234.56']];
+    expect(matrixToCSV(matrix)).toBe('Name,Value\r\nApple,1234.56');
+  });
+
+  test('quotes cells containing commas', () => {
+    const matrix = [['Company, Inc.', '100']];
+    expect(matrixToCSV(matrix)).toBe('"Company, Inc.",100');
+  });
+
+  test('quotes cells containing double quotes and escapes them', () => {
+    const matrix = [['Say "hello"', '1']];
+    expect(matrixToCSV(matrix)).toBe('"Say ""hello""",1');
+  });
+
+  test('quotes cells containing newlines', () => {
+    const matrix = [['line1\nline2', '1']];
+    expect(matrixToCSV(matrix)).toBe('"line1\nline2",1');
+  });
+
+  test('matrixToCSV produces no leading BOM (BOM added at download time)', () => {
+    const csv = matrixToCSV([['A', 'B']]);
+    expect(csv.charCodeAt(0)).not.toBe(0xFEFF);
+    expect(csv).toBe('A,B');
+  });
+});
+
+describe('matrixToTSV', () => {
+  test('joins cells with tabs and rows with newlines', () => {
+    const matrix = [['Name', 'Value'], ['Apple', '1234.56']];
+    expect(matrixToTSV(matrix)).toBe('Name\tValue\nApple\t1234.56');
+  });
+
+  test('replaces tabs in cell content with spaces', () => {
+    const matrix = [['has\ttab', '1']];
+    expect(matrixToTSV(matrix)).toBe('has tab\t1');
   });
 });
