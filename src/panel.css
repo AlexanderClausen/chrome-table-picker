@@ -66,12 +66,13 @@
   flex: 1 1 auto;
 }
 
-/* Preview table */
+/* Preview table — no vertical cap so all preview rows show without scrolling.
+   Horizontal scrolling stays for wide tables; if the whole panel exceeds the
+   viewport, the panel body (.tf-body) scrolls instead. */
 .tf-preview-wrap {
   background: #ffffff;
   border-radius: 5px;
-  overflow: auto;
-  max-height: 120px;
+  overflow-x: auto;
   border: 1px solid #e2e8f0;
   margin-bottom: 8px;
 }
