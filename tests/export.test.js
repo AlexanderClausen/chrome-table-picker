@@ -126,3 +126,45 @@ describe('matrixToXLSX', () => {
     expect(ws['A2'].v).toBeCloseTo(1234.56);
   });
 });
+
+const { downloadFile, copyToClipboard } = require('../src/export');
+
+describe('downloadFile', () => {
+  test('creates and clicks an anchor element', () => {
+    const clickSpy = jest.fn();
+    const anchor = { href: '', download: '', click: clickSpy, remove: jest.fn() };
+    jest.spyOn(document, 'createElement').mockReturnValueOnce(anchor);
+    global.URL.createObjectURL = jest.fn().mockReturnValue('blob:mock');
+    global.URL.revokeObjectURL = jest.fn();
+    jest.spyOn(document.body, 'appendChild').mockImplementation(() => {});
+
+    downloadFile('test.csv', 'hello,world', 'text/csv;charset=utf-8');
+
+    expect(clickSpy).toHaveBeenCalled();
+    expect(anchor.download).toBe('test.csv');
+    jest.restoreAllMocks();
+  });
+});
+
+describe('copyToClipboard', () => {
+  test('calls navigator.clipboard.writeText with the text', async () => {
+    const writeSpy = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeSpy },
+      writable: true,
+      configurable: true,
+    });
+
+    await copyToClipboard('hello\tworld');
+    expect(writeSpy).toHaveBeenCalledWith('hello\tworld');
+  });
+
+  test('throws if clipboard write fails', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: jest.fn().mockRejectedValue(new Error('denied')) },
+      writable: true,
+      configurable: true,
+    });
+    await expect(copyToClipboard('text')).rejects.toThrow('denied');
+  });
+});

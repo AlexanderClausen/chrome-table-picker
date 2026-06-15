@@ -44,4 +44,23 @@ function matrixToXLSX(matrix) {
   return new Uint8Array(buffer);
 }
 
-module.exports = { tableToMatrix, matrixToCSV, matrixToTSV, matrixToXLSX };
+function downloadFile(filename, data, mimeType) {
+  const blob = new Blob(
+    [typeof data === 'string' ? data : new Uint8Array(data)],
+    { type: mimeType }
+  );
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function copyToClipboard(text) {
+  await navigator.clipboard.writeText(text);
+}
+
+module.exports = { tableToMatrix, matrixToCSV, matrixToTSV, matrixToXLSX, downloadFile, copyToClipboard };
