@@ -6,3 +6,11 @@ global.chrome = {
     },
   },
 };
+
+// jsdom does not implement URL.createObjectURL / revokeObjectURL
+if (typeof URL.createObjectURL === 'undefined') {
+  URL.createObjectURL = () => '';
+}
+if (typeof URL.revokeObjectURL === 'undefined') {
+  URL.revokeObjectURL = () => {};
+}

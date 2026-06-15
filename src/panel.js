@@ -2,6 +2,7 @@
 
 const panelCSS = require('./panel.css');
 const { DEFAULT_OUTPUT, PRESETS, normalizeCell } = require('./format');
+const { matrixToCSV, matrixToTSV, matrixToXLSX, downloadFile, copyToClipboard } = require('./export');
 
 function createPanel(anchorEl, matrix, detectedLocale) {
   // --- State ---
@@ -30,7 +31,7 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   panelEl.className = 'tf-panel';
   shadow.appendChild(panelEl);
 
-  document.body.appendChild(host);
+  document.body.insertAdjacentElement('beforeend', host);
   positionPanel(host, anchorEl);
 
   // --- Render ---
@@ -264,9 +265,43 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   }
 
   function renderExportTab() {
-    const div = document.createElement('div');
-    div.textContent = 'Export tab';
-    return div;
+    const frag = document.createDocumentFragment();
+
+    const outInfo = document.createElement('div');
+    outInfo.style.cssText = 'color:#888;font-size:10px;margin-bottom:10px;';
+    outInfo.textContent = `Output: ${localeFlag(currentPresetName())} ${currentPresetName()} · ${Math.max(0, matrix.length - 1)} rows · ${(matrix[0] || []).length} cols`;
+    frag.appendChild(outInfo);
+
+    [
+      { key: 'csv',  icon: '⬇', label: 'Download CSV',          desc: 'comma-separated · UTF-8' },
+      { key: 'xlsx', icon: '⬇', label: 'Download XLSX',         desc: 'numbers as numbers · dates as dates' },
+      { key: 'copy', icon: '📋', label: 'Copy to Clipboard',     desc: 'tab-separated · pastes into Sheets / Excel' },
+    ].forEach(({ key, icon, label, desc }) => {
+      const btn = document.createElement('button');
+      btn.className = `tf-export-btn ${key}`;
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'icon';
+      iconSpan.textContent = icon;
+      const textWrap = document.createElement('span');
+      const labelDiv = document.createElement('div');
+      labelDiv.className = 'label';
+      labelDiv.textContent = label;
+      const descDiv = document.createElement('div');
+      descDiv.className = 'desc';
+      descDiv.textContent = desc;
+      textWrap.appendChild(labelDiv);
+      textWrap.appendChild(descDiv);
+      btn.appendChild(iconSpan);
+      btn.appendChild(textWrap);
+      btn.addEventListener('click', () => doExport(key, btn));
+      frag.appendChild(btn);
+    });
+
+    const feedback = document.createElement('div');
+    feedback.className = 'tf-feedback';
+    frag.appendChild(feedback);
+
+    return frag;
   }
 
   // Helpers used by renderPreviewTab / renderFormatTab
@@ -322,7 +357,38 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     return flags[locale] || '🌐';
   }
 
-  function doExport(type, triggerEl) { /* implemented in Task 13 */ }
+  function doExport(type, triggerEl) {
+    const normalized = matrix.map(row => row.map(cell => normalizeCell(cell, inputLocale, outputSettings)));
+    const feedback = panelEl.querySelector('.tf-feedback');
+
+    function showFeedback(msg, isError) {
+      if (!feedback) return;
+      feedback.textContent = msg;
+      feedback.className = 'tf-feedback ' + (isError ? 'error' : 'success');
+      setTimeout(() => { if (feedback) feedback.className = 'tf-feedback'; }, 3000);
+    }
+
+    if (type === 'csv') {
+      const csv = '﻿' + matrixToCSV(normalized);
+      downloadFile('table.csv', csv, 'text/csv;charset=utf-8');
+      showFeedback('✓ CSV downloaded!', false);
+    } else if (type === 'xlsx') {
+      try {
+        const buf = matrixToXLSX(normalized);
+        downloadFile('table.xlsx', buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        showFeedback('✓ XLSX downloaded!', false);
+      } catch (e) {
+        const csv = '﻿' + matrixToCSV(normalized);
+        downloadFile('table.csv', csv, 'text/csv;charset=utf-8');
+        showFeedback('XLSX failed — downloaded as CSV instead.', true);
+      }
+    } else if (type === 'copy') {
+      const tsv = matrixToTSV(normalized);
+      copyToClipboard(tsv)
+        .then(() => showFeedback('✓ Copied to clipboard!', false))
+        .catch(() => showFeedback('Clipboard blocked — allow access in browser settings.', true));
+    }
+  }
 
   function switchTab(tab) {
     currentTab = tab;

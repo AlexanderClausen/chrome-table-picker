@@ -111,3 +111,57 @@ describe('Format tab content', () => {
     expect(chrome.storage.sync.set).toHaveBeenCalled();
   });
 });
+
+describe('Export tab actions', () => {
+  let panel, shadow;
+
+  beforeEach(() => {
+    jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock');
+    jest.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    jest.spyOn(document.body, 'appendChild').mockImplementation(el => {
+      if (el.tagName === 'A') el.click = jest.fn();
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: jest.fn().mockResolvedValue(undefined) },
+      writable: true, configurable: true,
+    });
+
+    panel = createPanel(makeAnchor(), MATRIX, 'german');
+    panel.switchTab('export');
+    shadow = document.body.querySelector('#tf-host').shadowRoot;
+  });
+
+  afterEach(() => { panel.destroy(); document.body.innerHTML = ''; jest.restoreAllMocks(); });
+
+  test('shows three export buttons', () => {
+    const btns = shadow.querySelectorAll('.tf-export-btn');
+    expect(btns.length).toBe(3);
+  });
+
+  test('CSV button triggers downloadFile', () => {
+    const csvBtn = shadow.querySelector('.tf-export-btn.csv');
+    csvBtn.click();
+    expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+
+  test('XLSX button triggers downloadFile', () => {
+    const xlsxBtn = shadow.querySelector('.tf-export-btn.xlsx');
+    xlsxBtn.click();
+    expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+
+  test('Copy button calls clipboard.writeText', async () => {
+    const copyBtn = shadow.querySelector('.tf-export-btn.copy');
+    copyBtn.click();
+    await Promise.resolve(); // flush microtasks
+    expect(navigator.clipboard.writeText).toHaveBeenCalled();
+  });
+
+  test('shows success feedback after copy', async () => {
+    const copyBtn = shadow.querySelector('.tf-export-btn.copy');
+    copyBtn.click();
+    await Promise.resolve();
+    const feedback = shadow.querySelector('.tf-feedback');
+    expect(feedback.classList.contains('success')).toBe(true);
+  });
+});

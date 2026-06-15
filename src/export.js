@@ -59,8 +59,10 @@ function downloadFile(filename, data, mimeType) {
   URL.revokeObjectURL(url);
 }
 
-async function copyToClipboard(text) {
-  await navigator.clipboard.writeText(text);
+// Returns the writeText promise directly (no async wrapper) so callers resolve
+// on the next microtask without an extra hop. Rejection propagates unchanged.
+function copyToClipboard(text) {
+  return navigator.clipboard.writeText(text);
 }
 
 module.exports = { tableToMatrix, matrixToCSV, matrixToTSV, matrixToXLSX, downloadFile, copyToClipboard };
