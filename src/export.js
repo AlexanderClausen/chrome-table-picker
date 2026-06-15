@@ -29,17 +29,14 @@ function matrixToTSV(matrix) {
     .join('\n');
 }
 
+// Expects an already-typed matrix: cells that are JS numbers / Dates are written
+// as native numeric / date cells (Excel then renders them in the viewer's own
+// locale), and everything else is written as text. No output formatting is applied.
 function matrixToXLSX(matrix) {
-  // Pre-process matrix to coerce numeric strings to numbers
-  const coerced = matrix.map(row => row.map(cell => {
-    const s = String(cell).trim();
-    if (s !== '' && /^-?\d+(\.\d+)?$/.test(s)) return Number(s);
-    return cell;
-  }));
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(coerced);
+  const ws = XLSX.utils.aoa_to_sheet(matrix, { cellDates: true });
   XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-  const buffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  const buffer = XLSX.write(wb, { type: 'array', bookType: 'xlsx', cellDates: true });
   // Convert ArrayBuffer to Uint8Array
   return new Uint8Array(buffer);
 }

@@ -193,4 +193,41 @@ describe('normalizeCell', () => {
     const germanOut = PRESETS.german;
     expect(normalizeCell('1,234.56', 'english', germanOut)).toBe('1.234,56');
   });
+  test('accepts an explicit input settings object (custom separators)', () => {
+    // German digits but with a comma thousands separator (a custom variant)
+    const customInput = { thousandsSep: ',', decimalSep: '.', dateFormat: 'YYYY-MM-DD' };
+    expect(normalizeCell('1,234.56', customInput, intl)).toBe('1234.56');
+  });
+});
+
+const { toTypedValue, localeToInputSettings } = require('../src/format');
+
+describe('toTypedValue', () => {
+  test('returns a JS number for numeric cells', () => {
+    expect(toTypedValue('1.234,56', 'german')).toBeCloseTo(1234.56);
+    expect(typeof toTypedValue('1.234,56', 'german')).toBe('number');
+  });
+  test('strips currency before producing a number', () => {
+    expect(toTypedValue('10,39 €', 'german')).toBeCloseTo(10.39);
+  });
+  test('returns a Date for date cells', () => {
+    const d = toTypedValue('12.06.2024', 'german');
+    expect(d).toBeInstanceOf(Date);
+    expect(d.getFullYear()).toBe(2024);
+    expect(d.getMonth()).toBe(5); // June = 5
+    expect(d.getDate()).toBe(12);
+  });
+  test('passes text through unchanged (incl. text starting with digits)', () => {
+    expect(toTypedValue('50PLUS-Medien GmbH', 'german')).toBe('50PLUS-Medien GmbH');
+    expect(toTypedValue('', 'german')).toBe('');
+  });
+});
+
+describe('localeToInputSettings', () => {
+  test('maps a locale name to its separators and date format', () => {
+    expect(localeToInputSettings('german')).toEqual({ thousandsSep: '.', decimalSep: ',', dateFormat: 'DD.MM.YYYY' });
+  });
+  test('falls back to international for unknown locales', () => {
+    expect(localeToInputSettings('unknown')).toEqual({ thousandsSep: '', decimalSep: '.', dateFormat: 'YYYY-MM-DD' });
+  });
 });

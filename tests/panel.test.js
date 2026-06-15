@@ -89,9 +89,26 @@ describe('Format tab content', () => {
 
   afterEach(() => { panel.destroy(); document.body.innerHTML = ''; });
 
-  test('shows preset buttons', () => {
+  test('shows preset buttons (5 locales + custom)', () => {
     const presets = shadow.querySelectorAll('.tf-presets .tf-btn');
-    expect(presets.length).toBe(5);
+    expect(presets.length).toBe(6);
+  });
+
+  test('individual output controls are hidden until Custom is selected', () => {
+    // Default output is the International preset → controls collapsed
+    expect(shadow.querySelector('.tf-controls')).toBeNull();
+    shadow.querySelector('[data-preset="custom"]').click();
+    const after = document.body.querySelector('#tf-host').shadowRoot;
+    expect(after.querySelector('.tf-controls')).not.toBeNull();
+  });
+
+  test('input has an Edit button that reveals input controls', () => {
+    expect(shadow.querySelector('[data-edit-input]')).not.toBeNull();
+    // No input controls until Edit is clicked (Custom not selected either)
+    expect(shadow.querySelector('.tf-controls')).toBeNull();
+    shadow.querySelector('[data-edit-input]').click();
+    const after = document.body.querySelector('#tf-host').shadowRoot;
+    expect(after.querySelector('.tf-controls')).not.toBeNull();
   });
 
   test('shows transform preview', () => {

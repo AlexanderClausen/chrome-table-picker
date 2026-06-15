@@ -7,8 +7,13 @@ A Chrome extension to find any table on any website, select it, and export it as
 - On every page, a small **↓ Export** badge is injected near each `<table>`. Hovering a table highlights it green.
 - Click a badge to open a floating panel (rendered in a Shadow DOM, so page styles can't interfere) with three tabs:
   - **Preview** — first rows of the table, detected input locale → chosen output format, and quick-export buttons.
-  - **Format** — auto-detected input locale (overridable), output presets (International / German / English / Swiss / French) plus individual controls for thousands separator, decimal separator, date format, and currency stripping. A live preview shows a sample value transformed. Output settings persist across sessions via `chrome.storage.sync`; input locale always re-detects per table.
-  - **Export** — Download CSV (UTF-8 BOM), Download XLSX (numbers as real numeric cells via SheetJS), or Copy to Clipboard (TSV).
+  - **Format** —
+    - *Input*: shows the auto-detected source locale. An **Edit** button reveals individual input controls (thousands separator, decimal separator, date format) so you can correct how source values are *parsed*. Input tuning is per-table and is not persisted.
+    - *Output*: pick a preset (International / German / English / Swiss / French) or **⚙️ custom** to reveal individual controls (thousands, decimal, date, currency stripping). The individual controls stay collapsed unless you choose custom. Output settings persist across sessions via `chrome.storage.sync`.
+    - A live preview shows a sample value transformed (input → output).
+  - **Export** —
+    - **Download CSV** (UTF-8 BOM) and **Copy to Clipboard** (TSV) apply your chosen *output* formatting.
+    - **Download XLSX** ignores the output formatting and writes native typed cells — numbers as real numbers, dates as real dates — so Excel/Sheets render them in the *viewer's* own locale automatically and they're immediately usable in formulas.
 - Tables added dynamically (SPAs, lazy-load, infinite scroll) are picked up automatically via a `MutationObserver`.
 - Tables inside `<iframe>`s are supported — the content script runs in every frame (`all_frames`), so each frame badges its own tables (including ones that load late).
 - Clicking outside the panel dismisses it. Only one panel is open at a time.

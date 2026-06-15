@@ -43,28 +43,23 @@ function detectLocale(cells) {
   return { locale, confidence: topScore / total };
 }
 
-function parseNumber(raw, locale) {
+// Resolve an input spec — either a locale name ('german') or an explicit
+// settings object { thousandsSep, decimalSep, dateFormat } — into settings.
+function resolveInput(localeOrSettings) {
+  if (localeOrSettings && typeof localeOrSettings === 'object') return localeOrSettings;
+  const p = PRESETS[localeOrSettings] || PRESETS.international;
+  return { thousandsSep: p.thousandsSep, decimalSep: p.decimalSep, dateFormat: p.dateFormat };
+}
+
+function parseNumber(raw, localeOrSettings) {
+  const { thousandsSep, decimalSep } = resolveInput(localeOrSettings);
   let s = String(raw).trim();
   const neg = s.startsWith('-');
   if (neg) s = s.slice(1);
 
-  // Normalise to plain float string based on locale
-  switch (locale) {
-    case 'german':
-      s = s.replace(/\./g, '').replace(',', '.');
-      break;
-    case 'english':
-      s = s.replace(/,/g, '');
-      break;
-    case 'swiss':
-      s = s.replace(/'/g, '');
-      break;
-    case 'french':
-      s = s.replace(/ /g, '').replace(',', '.');
-      break;
-    default: // international or unknown
-      s = s.replace(/,/g, '');
-  }
+  // Remove the thousands separator, then normalise the decimal separator to '.'
+  if (thousandsSep) s = s.split(thousandsSep).join('');
+  if (decimalSep && decimalSep !== '.') s = s.split(decimalSep).join('.');
 
   // Only treat the cell as a number if the ENTIRE cleaned string is numeric.
   // parseFloat alone would read the leading digits of text like "50PLUS GmbH"
@@ -109,7 +104,7 @@ function formatNumber(n, outputSettings) {
 
 const DE_MONTHS = ['januar','februar','märz','april','mai','juni','juli','august','september','oktober','november','dezember'];
 
-function parseDate(raw) {
+function parseDate(raw, preferredFormat) {
   const s = String(raw).trim();
 
   // ISO: YYYY-MM-DD
@@ -126,7 +121,12 @@ function parseDate(raw) {
     const a = +m[1], b = +m[2];
     if (a > 12) return { y: +m[3], m: b, d: a };   // a can only be day → DD/MM
     if (b > 12) return { y: +m[3], m: a, d: b };   // b can only be day → MM/DD
-    // Both ≤ 12: if a > b default to DD/MM, else MM/DD
+    // Both ≤ 12 (ambiguous): honour the input format hint when given …
+    if (preferredFormat && preferredFormat.indexOf('M') >= 0 && preferredFormat.indexOf('D') >= 0) {
+      const monthFirst = preferredFormat.indexOf('M') < preferredFormat.indexOf('D');
+      return monthFirst ? { y: +m[3], m: a, d: b } : { y: +m[3], m: b, d: a };
+    }
+    // … otherwise fall back to the heuristic: a > b ⇒ DD/MM, else MM/DD
     if (a > b) return { y: +m[3], m: b, d: a };    // DD/MM
     return { y: +m[3], m: a, d: b };                // MM/DD
   }
@@ -169,22 +169,28 @@ const PRESETS = {
   french:        { thousandsSep: ' ',  decimalSep: ',', dateFormat: 'DD/MM/YYYY', currency: 'strip' },
 };
 
-function normalizeCell(raw, detectedLocale, outputSettings) {
+// Map a detected locale name to an input settings object {thousandsSep, decimalSep, dateFormat}.
+function localeToInputSettings(locale) {
+  return resolveInput(locale);
+}
+
+function normalizeCell(raw, inputLocaleOrSettings, outputSettings) {
   if (!raw && raw !== 0) return '';
   const s = String(raw);
   if (!s.trim()) return s;
 
+  const input = resolveInput(inputLocaleOrSettings);
   const { currency } = outputSettings;
 
   // Try date first (before stripping currency which might not apply)
-  const dateVal = parseDate(s);
+  const dateVal = parseDate(s, input.dateFormat);
   if (dateVal) return formatDate(dateVal, outputSettings.dateFormat);
 
   // Strip currency for number parsing
   const currencyMatch = s.match(CURRENCY_RE);
   const stripped = stripCurrency(s);
 
-  const numVal = parseNumber(stripped, detectedLocale);
+  const numVal = parseNumber(stripped, input);
   if (numVal !== null) {
     const formatted = formatNumber(numVal, outputSettings);
     if (currency === 'keep' && currencyMatch) {
@@ -197,4 +203,27 @@ function normalizeCell(raw, detectedLocale, outputSettings) {
   return s;
 }
 
-module.exports = { detectLocale, stripCurrency, parseNumber, formatNumber, parseDate, formatDate, normalizeCell, DEFAULT_OUTPUT, PRESETS };
+// Convert a raw cell to its NATIVE JS type for typed export (XLSX):
+// a Date for dates, a Number for numbers, otherwise the original string.
+// Output formatting is intentionally NOT applied — the consumer (Excel) renders
+// numbers/dates in the viewer's own locale.
+function toTypedValue(raw, inputLocaleOrSettings) {
+  if (!raw && raw !== 0) return '';
+  const s = String(raw);
+  if (!s.trim()) return s;
+
+  const input = resolveInput(inputLocaleOrSettings);
+
+  const dateVal = parseDate(s, input.dateFormat);
+  if (dateVal) return new Date(dateVal.y, dateVal.m - 1, dateVal.d);
+
+  const numVal = parseNumber(stripCurrency(s), input);
+  if (numVal !== null) return numVal;
+
+  return s;
+}
+
+module.exports = {
+  detectLocale, stripCurrency, parseNumber, formatNumber, parseDate, formatDate,
+  normalizeCell, toTypedValue, localeToInputSettings, DEFAULT_OUTPUT, PRESETS,
+};

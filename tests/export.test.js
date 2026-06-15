@@ -116,14 +116,35 @@ describe('matrixToXLSX', () => {
     expect(ws['A2'].v).toBe('Apple');
   });
 
-  test('exports numeric strings as numbers', () => {
-    const matrix = [['Value'], ['1234.56']];
+  test('writes JS numbers as numeric cells', () => {
+    const matrix = [['Value'], [1234.56]];
     const buf = matrixToXLSX(matrix);
     const wb = XLSX.read(buf, { type: 'array' });
     const ws = wb.Sheets[wb.SheetNames[0]];
-    // SheetJS parses '1234.56' as a number when raw:false
-    expect(typeof ws['A2'].v).toBe('number');
+    expect(ws['A2'].t).toBe('n');
     expect(ws['A2'].v).toBeCloseTo(1234.56);
+  });
+
+  test('writes JS Dates as date cells', () => {
+    const matrix = [['When'], [new Date(2024, 5, 12)]];
+    const buf = matrixToXLSX(matrix);
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    // Stored as a date cell (t:'d' with cellDates) — Excel renders per viewer locale
+    expect(ws['A2'].t).toBe('d');
+    const v = new Date(ws['A2'].v);
+    expect(v.getFullYear()).toBe(2024);
+    expect(v.getMonth()).toBe(5);
+    expect(v.getDate()).toBe(12);
+  });
+
+  test('leaves text cells as strings', () => {
+    const matrix = [['Name'], ['50PLUS-Medien GmbH']];
+    const buf = matrixToXLSX(matrix);
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    expect(ws['A2'].t).toBe('s');
+    expect(ws['A2'].v).toBe('50PLUS-Medien GmbH');
   });
 });
 
