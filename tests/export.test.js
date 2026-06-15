@@ -95,3 +95,34 @@ describe('matrixToTSV', () => {
     expect(matrixToTSV(matrix)).toBe('has tab\t1');
   });
 });
+
+const XLSX = require('xlsx');
+const { matrixToXLSX } = require('../src/export');
+
+describe('matrixToXLSX', () => {
+  test('returns a Uint8Array', () => {
+    const matrix = [['Name', 'Value'], ['Apple', '1234.56']];
+    const buf = matrixToXLSX(matrix);
+    expect(buf).toBeInstanceOf(Uint8Array);
+    expect(buf.length).toBeGreaterThan(0);
+  });
+
+  test('produces a valid workbook with correct cell values', () => {
+    const matrix = [['Name', 'Value'], ['Apple', '1234.56']];
+    const buf = matrixToXLSX(matrix);
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    expect(ws['A1'].v).toBe('Name');
+    expect(ws['A2'].v).toBe('Apple');
+  });
+
+  test('exports numeric strings as numbers', () => {
+    const matrix = [['Value'], ['1234.56']];
+    const buf = matrixToXLSX(matrix);
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    // SheetJS parses '1234.56' as a number when raw:false
+    expect(typeof ws['A2'].v).toBe('number');
+    expect(ws['A2'].v).toBeCloseTo(1234.56);
+  });
+});
