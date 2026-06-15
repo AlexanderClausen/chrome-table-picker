@@ -66,6 +66,11 @@ function parseNumber(raw, locale) {
       s = s.replace(/,/g, '');
   }
 
+  // Only treat the cell as a number if the ENTIRE cleaned string is numeric.
+  // parseFloat alone would read the leading digits of text like "50PLUS GmbH"
+  // and return 50, silently corrupting text cells that happen to start with a digit.
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+
   const n = parseFloat(s);
   if (isNaN(n)) return null;
   return neg ? -n : n;

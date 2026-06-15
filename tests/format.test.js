@@ -69,6 +69,11 @@ describe('parseNumber', () => {
   test('returns null for non-numeric input', () => {
     expect(parseNumber('hello', 'german')).toBeNull();
   });
+  test('returns null for text that merely starts with digits', () => {
+    expect(parseNumber('50PLUS-Medien GmbH', 'german')).toBeNull();
+    expect(parseNumber('1st Place', 'english')).toBeNull();
+    expect(parseNumber('2024 Annual Report', 'international')).toBeNull();
+  });
   test('parses integer with no decimal', () => {
     expect(parseNumber('1.234', 'german')).toBeCloseTo(1234);
   });
@@ -173,6 +178,9 @@ describe('normalizeCell', () => {
   });
   test('passes through plain text unchanged', () => {
     expect(normalizeCell('Apple Inc.', 'german', intl)).toBe('Apple Inc.');
+  });
+  test('passes through text that starts with a number (no truncation)', () => {
+    expect(normalizeCell('50PLUS-Medien GmbH', 'german', intl)).toBe('50PLUS-Medien GmbH');
   });
   test('passes through empty string', () => {
     expect(normalizeCell('', 'german', intl)).toBe('');
