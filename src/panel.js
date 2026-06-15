@@ -9,9 +9,11 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   let outputSettings = { ...DEFAULT_OUTPUT };
   let inputLocale = detectedLocale;
   let currentTab = 'preview';
+  let destroyed = false;
 
   // Load persisted output settings
   chrome.storage.sync.get(['tfOutputSettings'], (result) => {
+    if (destroyed) return; // panel was closed before storage resolved
     if (result.tfOutputSettings) {
       outputSettings = { ...outputSettings, ...result.tfOutputSettings };
       render();
@@ -396,6 +398,7 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   }
 
   function destroy() {
+    destroyed = true;
     host.remove();
   }
 
