@@ -152,6 +152,39 @@ describe('findEnclosingTable', () => {
   });
 });
 
+const { isGoogleSheetsUrl, showPasteBanner } = require('../src/content');
+
+describe('isGoogleSheetsUrl', () => {
+  test('matches a Google Sheets spreadsheet URL', () => {
+    expect(isGoogleSheetsUrl('https://docs.google.com/spreadsheets/d/abc123/edit')).toBe(true);
+  });
+  test('does not match other Google or arbitrary URLs', () => {
+    expect(isGoogleSheetsUrl('https://docs.google.com/document/d/x/edit')).toBe(false);
+    expect(isGoogleSheetsUrl('https://example.com/spreadsheets/')).toBe(false);
+    expect(isGoogleSheetsUrl('')).toBe(false);
+    expect(isGoogleSheetsUrl(undefined)).toBe(false);
+  });
+});
+
+describe('showPasteBanner', () => {
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  test('injects a dismissible paste banner', () => {
+    showPasteBanner();
+    const bar = document.getElementById('tf-paste-banner');
+    expect(bar).not.toBeNull();
+    expect(bar.textContent).toMatch(/paste/i);
+    bar.querySelector('button').click();
+    expect(document.getElementById('tf-paste-banner')).toBeNull();
+  });
+
+  test('does not inject a second banner', () => {
+    showPasteBanner();
+    showPasteBanner();
+    expect(document.querySelectorAll('#tf-paste-banner').length).toBe(1);
+  });
+});
+
 describe('applyVisibilitySettings', () => {
   afterEach(() => {
     document.documentElement.classList.remove('tf-no-badge', 'tf-no-highlight');

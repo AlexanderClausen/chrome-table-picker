@@ -50,6 +50,49 @@ function applyVisibilitySettings(settings) {
   root.classList.toggle('tf-no-highlight', settings.tfShowHighlight === false);
 }
 
+function isGoogleSheetsUrl(href) {
+  return /^https:\/\/docs\.google\.com\/spreadsheets\//.test(href || '');
+}
+
+// Floating reminder shown in the newly-opened Google Sheets tab telling the user
+// to paste. Self-contained inline styles so it doesn't depend on injected CSS.
+function showPasteBanner() {
+  if (document.getElementById('tf-paste-banner')) return;
+  const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || '');
+  const bar = document.createElement('div');
+  bar.id = 'tf-paste-banner';
+  bar.setAttribute('style', [
+    'position:fixed', 'top:14px', 'left:50%', 'transform:translateX(-50%)',
+    'z-index:2147483647', 'background:#16a34a', 'color:#fff',
+    'font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    'padding:10px 14px', 'border-radius:8px', 'box-shadow:0 6px 20px rgba(0,0,0,0.28)',
+    'display:flex', 'align-items:center', 'gap:12px',
+  ].join(';'));
+  const msg = document.createElement('span');
+  msg.textContent = `📋 Table Fetcher: press ${isMac ? '⌘V' : 'Ctrl+V'} to paste your table`;
+  const close = document.createElement('button');
+  close.textContent = '✕';
+  close.setAttribute('style', 'background:transparent;border:none;color:#fff;font-size:14px;cursor:pointer;padding:0;line-height:1;');
+  close.addEventListener('click', () => bar.remove());
+  bar.appendChild(msg);
+  bar.appendChild(close);
+  document.body.appendChild(bar);
+  setTimeout(() => { const b = document.getElementById('tf-paste-banner'); if (b) b.remove(); }, 12000);
+}
+
+// If we just opened this Sheets tab from a "Open in Google Sheets" export,
+// surface a paste reminder, then clear the one-shot flag.
+function maybeShowPasteReminder() {
+  if (!isGoogleSheetsUrl(location.href)) return;
+  chrome.storage.local.get('tfPendingPaste', (res) => {
+    const ts = res && res.tfPendingPaste;
+    if (ts && Date.now() - ts < 60000) {
+      chrome.storage.local.remove('tfPendingPaste');
+      showPasteBanner();
+    }
+  });
+}
+
 function injectBadge(table, onClick) {
   if (table.hasAttribute(BADGE_ATTR)) return;
   table.setAttribute(BADGE_ATTR, '');
@@ -125,6 +168,9 @@ function init() {
     document.head.appendChild(style);
   }
 
+  // If this tab was opened by an "Open in Google Sheets" export, remind the user to paste.
+  maybeShowPasteReminder();
+
   // Apply saved badge/highlight preferences, and keep them live.
   chrome.storage.sync.get(SETTINGS_DEFAULTS, (settings) => {
     applyVisibilitySettings(settings);
@@ -181,4 +227,5 @@ if (typeof process === 'undefined' || !process.env.JEST_WORKER_ID) {
 module.exports = {
   findTables, injectBadge, handleTableClick, BADGE_ATTR,
   findEnclosingTable, applyVisibilitySettings, SETTINGS_DEFAULTS,
+  isGoogleSheetsUrl, showPasteBanner,
 };

@@ -5,6 +5,11 @@ global.chrome = {
       set: jest.fn((_data, cb) => cb && cb()),
     },
     onChanged: { addListener: jest.fn() },
+    local: {
+      get: jest.fn((keys, cb) => cb({})),
+      set: jest.fn((_data, cb) => cb && cb()),
+      remove: jest.fn((_keys, cb) => cb && cb()),
+    },
   },
   runtime: {
     onMessage: { addListener: jest.fn() },

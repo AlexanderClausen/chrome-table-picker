@@ -487,9 +487,13 @@ function createPanel(anchorEl, matrix, detectedLocale) {
       // the popup isn't blocked.
       const tsv = matrixToTSV(normalized());
       const copyPromise = copyToClipboard(tsv);
+      // Drop a short-lived flag so our content script in the new Sheets tab can
+      // show a "press ⌘/Ctrl+V to paste" reminder (the panel's own feedback is on
+      // the original tab and won't be visible once Sheets takes focus).
+      try { chrome.storage.local.set({ tfPendingPaste: Date.now() }); } catch (e) { /* storage.local may be unavailable */ }
       window.open('https://sheets.new', '_blank', 'noopener');
       copyPromise
-        .then(() => showFeedback('New Google Sheet opened — press Cmd/Ctrl+V to paste.', false))
+        .then(() => showFeedback('Copied! Paste into the new Sheets tab (⌘/Ctrl+V).', false))
         .catch(() => showFeedback('Sheet opened, but copy failed — use Copy, then paste.', true));
     }
   }
