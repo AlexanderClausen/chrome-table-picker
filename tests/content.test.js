@@ -71,3 +71,27 @@ describe('injectBadge', () => {
     expect(cb).toHaveBeenCalledWith(table);
   });
 });
+
+const { handleTableClick } = require('../src/content');
+
+describe('handleTableClick', () => {
+  beforeEach(() => { document.body.innerHTML = ''; });
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  test('creates a panel in the document', () => {
+    const table = makeTable(3, 3);
+    document.body.appendChild(table);
+    handleTableClick(table);
+    expect(document.body.querySelector('#tf-host')).not.toBeNull();
+  });
+
+  test('replaces existing panel when called again', () => {
+    const t1 = makeTable(2, 2);
+    const t2 = makeTable(2, 2);
+    document.body.appendChild(t1);
+    document.body.appendChild(t2);
+    handleTableClick(t1);
+    handleTableClick(t2);
+    expect(document.body.querySelectorAll('#tf-host').length).toBe(1);
+  });
+});

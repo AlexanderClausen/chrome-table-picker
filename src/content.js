@@ -50,4 +50,65 @@ function injectBadge(table, onClick) {
   table.addEventListener('mouseleave', () => table.classList.remove('tf-highlight'));
 }
 
-module.exports = { findTables, injectBadge, BADGE_ATTR };
+let activePanel = null;
+
+function handleTableClick(table) {
+  if (activePanel) { activePanel.destroy(); activePanel = null; }
+
+  const matrix = tableToMatrix(table);
+  const allCells = matrix.flat();
+  const { locale } = detectLocale(allCells);
+
+  activePanel = createPanel(table, matrix, locale);
+
+  // Dismiss on outside click
+  function onOutsideClick(e) {
+    const host = document.getElementById('tf-host');
+    if (host && !host.contains(e.target)) {
+      if (activePanel) { activePanel.destroy(); activePanel = null; }
+      document.removeEventListener('click', onOutsideClick, true);
+    }
+  }
+  // Slight delay so the badge click that opened the panel doesn't immediately close it
+  setTimeout(() => document.addEventListener('click', onOutsideClick, true), 50);
+}
+
+function init() {
+  // Inject global badge styles
+  if (!document.getElementById('tf-global-styles')) {
+    const style = document.createElement('style');
+    style.id = 'tf-global-styles';
+    style.textContent = BADGE_STYLE;
+    document.head.appendChild(style);
+  }
+
+  // Inject badges on all existing tables
+  findTables(document).forEach(t => injectBadge(t, handleTableClick));
+
+  // Watch for new tables
+  const observer = new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      for (const node of mutation.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.tagName === 'TABLE' && !node.hasAttribute('data-tf-skip')) {
+          injectBadge(node, handleTableClick);
+        }
+        if (node.querySelectorAll) {
+          findTables(node).forEach(t => injectBadge(t, handleTableClick));
+        }
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+}
+
+// Auto-run as a content script, but never during Jest tests
+if (typeof process === 'undefined' || !process.env.JEST_WORKER_ID) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+}
+
+module.exports = { findTables, injectBadge, handleTableClick, BADGE_ATTR };
