@@ -4,6 +4,18 @@ const panelCSS = require('./panel.css');
 const { DEFAULT_OUTPUT, PRESETS, normalizeCell, toTypedValue, localeToInputSettings } = require('./format');
 const { matrixToCSV, matrixToTSV, matrixToXLSX, downloadFile, copyToClipboard } = require('./export');
 
+// Brand-coloured inline SVG icons (static, trusted constants — safe for innerHTML).
+const ICONS = {
+  // Blue document with text lines — CSV / plain text
+  csv: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" fill="#2563eb"/><path d="M8 8h8M8 11.5h8M8 15h5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  // Excel: dark-green tile with a white X
+  xlsx: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2.5" fill="#1f7244"/><path d="M8.5 8l7 8M15.5 8l-7 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+  // Google Sheets: green tile with a white grid
+  gsheet: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2.5" fill="#0f9d58"/><path d="M7.5 9.5h9M7.5 12.5h9M7.5 15.5h9M12 9.5v6" stroke="#fff" stroke-width="1.4"/></svg>',
+  // Amber clipboard — copy
+  copy: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="6" y="4.5" width="12" height="15.5" rx="2" fill="#d97706"/><rect x="9" y="2.5" width="6" height="4" rx="1.2" fill="#b45309"/></svg>',
+};
+
 function createPanel(anchorEl, matrix, detectedLocale) {
   // --- State ---
   let outputSettings = { ...DEFAULT_OUTPUT };
@@ -196,10 +208,16 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     // Quick export buttons
     const quickRow = document.createElement('div');
     quickRow.className = 'tf-quick-export';
-    [['csv', '⬇ CSV'], ['xlsx', '⬇ XLSX'], ['copy', '📋 Copy'], ['gsheet', '📊 Sheets']].forEach(([key, label]) => {
+    [['csv', 'CSV'], ['xlsx', 'XLSX'], ['gsheet', 'Sheets'], ['copy', 'Copy']].forEach(([key, label]) => {
       const btn = document.createElement('button');
       btn.className = `tf-btn ${key}`;
-      btn.textContent = label;
+      const icon = document.createElement('span');
+      icon.className = 'qicon';
+      icon.innerHTML = ICONS[key]; // static, trusted SVG constant
+      const text = document.createElement('span');
+      text.textContent = label;
+      btn.appendChild(icon);
+      btn.appendChild(text);
       btn.addEventListener('click', () => doExport(key, btn));
       quickRow.appendChild(btn);
     });
@@ -354,16 +372,16 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     frag.appendChild(outInfo);
 
     [
-      { key: 'csv',    icon: '⬇',  label: 'Download CSV',          desc: 'comma-separated · UTF-8' },
-      { key: 'xlsx',   icon: '⬇',  label: 'Download XLSX',         desc: 'numbers as numbers · dates as dates' },
-      { key: 'copy',   icon: '📋', label: 'Copy to Clipboard',     desc: 'tab-separated · pastes into Sheets / Excel' },
-      { key: 'gsheet', icon: '📊', label: 'Open in Google Sheets', desc: 'opens a new sheet — paste with ⌘/Ctrl+V' },
-    ].forEach(({ key, icon, label, desc }) => {
+      { key: 'csv',    label: 'Download CSV',          desc: 'comma-separated · UTF-8' },
+      { key: 'xlsx',   label: 'Download XLSX',         desc: 'numbers as numbers · dates as dates' },
+      { key: 'gsheet', label: 'Open in Google Sheets', desc: 'opens a new sheet — paste with ⌘/Ctrl+V' },
+      { key: 'copy',   label: 'Copy to Clipboard',     desc: 'tab-separated · pastes into Sheets / Excel' },
+    ].forEach(({ key, label, desc }) => {
       const btn = document.createElement('button');
       btn.className = `tf-export-btn ${key}`;
       const iconSpan = document.createElement('span');
       iconSpan.className = 'icon';
-      iconSpan.textContent = icon;
+      iconSpan.innerHTML = ICONS[key]; // static, trusted SVG constant
       const textWrap = document.createElement('span');
       const labelDiv = document.createElement('div');
       labelDiv.className = 'label';

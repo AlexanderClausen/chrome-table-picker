@@ -62,22 +62,32 @@ function showPasteBanner() {
   const bar = document.createElement('div');
   bar.id = 'tf-paste-banner';
   bar.setAttribute('style', [
-    'position:fixed', 'top:14px', 'left:50%', 'transform:translateX(-50%)',
+    'position:fixed', 'top:96px', 'left:50%', 'transform:translateX(-50%)',
     'z-index:2147483647', 'background:#16a34a', 'color:#fff',
-    'font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
-    'padding:10px 14px', 'border-radius:8px', 'box-shadow:0 6px 20px rgba(0,0,0,0.28)',
-    'display:flex', 'align-items:center', 'gap:12px',
+    'font:700 17px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    'padding:16px 24px', 'border-radius:12px', 'box-shadow:0 10px 34px rgba(0,0,0,0.35)',
+    'display:flex', 'align-items:center', 'gap:18px', 'max-width:90vw',
   ].join(';'));
   const msg = document.createElement('span');
-  msg.textContent = `📋 Table Fetcher: press ${isMac ? '⌘V' : 'Ctrl+V'} to paste your table`;
+  msg.style.display = 'flex';
+  msg.style.alignItems = 'center';
+  msg.style.gap = '10px';
+  const emoji = document.createElement('span');
+  emoji.style.fontSize = '22px';
+  emoji.textContent = '📋';
+  const text = document.createElement('span');
+  const kbd = isMac ? '⌘V' : 'Ctrl+V';
+  text.textContent = `Press ${kbd} to paste your table`;
+  msg.appendChild(emoji);
+  msg.appendChild(text);
   const close = document.createElement('button');
   close.textContent = '✕';
-  close.setAttribute('style', 'background:transparent;border:none;color:#fff;font-size:14px;cursor:pointer;padding:0;line-height:1;');
+  close.setAttribute('style', 'background:rgba(255,255,255,0.2);border:none;color:#fff;font-size:16px;cursor:pointer;padding:4px 9px;border-radius:6px;line-height:1;');
   close.addEventListener('click', () => bar.remove());
   bar.appendChild(msg);
   bar.appendChild(close);
   document.body.appendChild(bar);
-  setTimeout(() => { const b = document.getElementById('tf-paste-banner'); if (b) b.remove(); }, 12000);
+  setTimeout(() => { const b = document.getElementById('tf-paste-banner'); if (b) b.remove(); }, 15000);
 }
 
 // If we just opened this Sheets tab from a "Open in Google Sheets" export,
