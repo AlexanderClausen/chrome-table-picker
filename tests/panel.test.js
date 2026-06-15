@@ -74,7 +74,7 @@ describe('Preview tab content', () => {
 
   test('shows quick export buttons', () => {
     const btns = shadow.querySelectorAll('.tf-quick-export .tf-btn');
-    expect(btns.length).toBe(3);
+    expect(btns.length).toBe(4);
   });
 });
 
@@ -194,9 +194,9 @@ describe('Export tab actions', () => {
 
   afterEach(() => { panel.destroy(); document.body.innerHTML = ''; jest.restoreAllMocks(); });
 
-  test('shows three export buttons', () => {
+  test('shows four export buttons', () => {
     const btns = shadow.querySelectorAll('.tf-export-btn');
-    expect(btns.length).toBe(3);
+    expect(btns.length).toBe(4);
   });
 
   test('CSV button triggers downloadFile', () => {
@@ -224,5 +224,15 @@ describe('Export tab actions', () => {
     await Promise.resolve();
     const feedback = shadow.querySelector('.tf-feedback');
     expect(feedback.classList.contains('success')).toBe(true);
+  });
+
+  test('Google Sheets button copies the data and opens a new sheet', async () => {
+    const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+    const gsBtn = shadow.querySelector('.tf-export-btn.gsheet');
+    gsBtn.click();
+    await Promise.resolve();
+    expect(navigator.clipboard.writeText).toHaveBeenCalled();
+    expect(openSpy).toHaveBeenCalledWith('https://sheets.new', '_blank', 'noopener');
+    openSpy.mockRestore();
   });
 });

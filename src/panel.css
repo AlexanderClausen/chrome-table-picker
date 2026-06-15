@@ -189,13 +189,15 @@
 .tf-export-btn .label { font-weight: 600; color: #0f172a; }
 .tf-export-btn .desc  { font-size: 9px; color: #94a3b8; }
 
-.tf-export-btn.csv  { border-color: #93c5fd; }
-.tf-export-btn.xlsx { border-color: #c4b5fd; }
-.tf-export-btn.copy { border-color: #6ee7b7; }
+.tf-export-btn.csv    { border-color: #93c5fd; }
+.tf-export-btn.xlsx   { border-color: #c4b5fd; }
+.tf-export-btn.copy   { border-color: #6ee7b7; }
+.tf-export-btn.gsheet { border-color: #fcd34d; }
 
-.tf-export-btn.csv:hover  { background: #eff6ff; }
-.tf-export-btn.xlsx:hover { background: #f5f3ff; }
-.tf-export-btn.copy:hover { background: #ecfdf5; }
+.tf-export-btn.csv:hover    { background: #eff6ff; }
+.tf-export-btn.xlsx:hover   { background: #f5f3ff; }
+.tf-export-btn.copy:hover   { background: #ecfdf5; }
+.tf-export-btn.gsheet:hover { background: #fffbeb; }
 
 .tf-feedback {
   text-align: center;
@@ -212,9 +214,10 @@
 /* Quick export row on preview tab */
 .tf-quick-export { display: flex; gap: 4px; margin-top: 8px; }
 .tf-quick-export .tf-btn { flex: 1; text-align: center; font-size: 10px; padding: 5px; }
-.tf-quick-export .tf-btn.csv  { background: #eff6ff; color: #2563eb; border-color: #93c5fd; }
-.tf-quick-export .tf-btn.xlsx { background: #f5f3ff; color: #7c3aed; border-color: #c4b5fd; }
-.tf-quick-export .tf-btn.copy { background: #ecfdf5; color: #059669; border-color: #6ee7b7; }
+.tf-quick-export .tf-btn.csv    { background: #eff6ff; color: #2563eb; border-color: #93c5fd; }
+.tf-quick-export .tf-btn.xlsx   { background: #f5f3ff; color: #7c3aed; border-color: #c4b5fd; }
+.tf-quick-export .tf-btn.copy   { background: #ecfdf5; color: #059669; border-color: #6ee7b7; }
+.tf-quick-export .tf-btn.gsheet { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
 
 /* Input override dropdown */
 .tf-locale-override { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }

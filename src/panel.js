@@ -196,7 +196,7 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     // Quick export buttons
     const quickRow = document.createElement('div');
     quickRow.className = 'tf-quick-export';
-    [['csv', '⬇ CSV'], ['xlsx', '⬇ XLSX'], ['copy', '📋 Copy']].forEach(([key, label]) => {
+    [['csv', '⬇ CSV'], ['xlsx', '⬇ XLSX'], ['copy', '📋 Copy'], ['gsheet', '📊 Sheets']].forEach(([key, label]) => {
       const btn = document.createElement('button');
       btn.className = `tf-btn ${key}`;
       btn.textContent = label;
@@ -354,9 +354,10 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     frag.appendChild(outInfo);
 
     [
-      { key: 'csv',  icon: '⬇', label: 'Download CSV',          desc: 'comma-separated · UTF-8' },
-      { key: 'xlsx', icon: '⬇', label: 'Download XLSX',         desc: 'numbers as numbers · dates as dates' },
-      { key: 'copy', icon: '📋', label: 'Copy to Clipboard',     desc: 'tab-separated · pastes into Sheets / Excel' },
+      { key: 'csv',    icon: '⬇',  label: 'Download CSV',          desc: 'comma-separated · UTF-8' },
+      { key: 'xlsx',   icon: '⬇',  label: 'Download XLSX',         desc: 'numbers as numbers · dates as dates' },
+      { key: 'copy',   icon: '📋', label: 'Copy to Clipboard',     desc: 'tab-separated · pastes into Sheets / Excel' },
+      { key: 'gsheet', icon: '📊', label: 'Open in Google Sheets', desc: 'opens a new sheet — paste with ⌘/Ctrl+V' },
     ].forEach(({ key, icon, label, desc }) => {
       const btn = document.createElement('button');
       btn.className = `tf-export-btn ${key}`;
@@ -479,6 +480,17 @@ function createPanel(anchorEl, matrix, detectedLocale) {
       copyToClipboard(tsv)
         .then(() => showFeedback('✓ Copied to clipboard!', false))
         .catch(() => showFeedback('Clipboard blocked — allow access in browser settings.', true));
+    } else if (type === 'gsheet') {
+      // Zero-setup: copy the table (TSV) and open a fresh blank Google Sheet so
+      // the user can paste it in with Cmd/Ctrl+V. Start the copy first (while the
+      // page still has focus), then open the tab within the same click gesture so
+      // the popup isn't blocked.
+      const tsv = matrixToTSV(normalized());
+      const copyPromise = copyToClipboard(tsv);
+      window.open('https://sheets.new', '_blank', 'noopener');
+      copyPromise
+        .then(() => showFeedback('New Google Sheet opened — press Cmd/Ctrl+V to paste.', false))
+        .catch(() => showFeedback('Sheet opened, but copy failed — use Copy, then paste.', true));
     }
   }
 
