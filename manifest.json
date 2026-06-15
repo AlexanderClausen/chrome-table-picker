@@ -5,6 +5,10 @@
   "description": "Export any table on any website to CSV, XLSX, or clipboard",
   "permissions": ["storage", "contextMenus"],
   "host_permissions": ["<all_urls>"],
+  "action": {
+    "default_title": "Table Fetcher settings",
+    "default_popup": "options.html"
+  },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true

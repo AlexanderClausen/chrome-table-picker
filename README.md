@@ -22,7 +22,7 @@ A Chrome extension to find any table on any website, select it, and export it as
 
 ## Settings
 
-Open the options page via `chrome://extensions` → Table Fetcher → **Details** → **Extension options** (or right-click the extension and choose **Options**). Two toggles, both on by default:
+Click the **Table Fetcher toolbar icon** to pop the settings open right under the button (no extra steps). The same page also opens in a tab via `chrome://extensions` → Table Fetcher → **Details** → **Extension options**. Settings:
 
 - **Show the “↓ Export” button on tables** — turn the inline badge off if you prefer a cleaner page; you can still export via right-click.
 - **Highlight tables on hover** — turn off the green outline.
