@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Table Fetcher",
+  "version": "1.0.0",
+  "description": "Export any table on any website to CSV, XLSX, or clipboard",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["dist/content.bundle.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
