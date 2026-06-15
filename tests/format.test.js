@@ -133,3 +133,56 @@ describe('formatDate', () => {
     expect(formatDate({ y: 2024, m: 1, d: 5 }, 'DD.MM.YYYY')).toBe('05.01.2024');
   });
 });
+
+const { normalizeCell, DEFAULT_OUTPUT, PRESETS } = require('../src/format');
+
+describe('DEFAULT_OUTPUT', () => {
+  test('has correct international defaults', () => {
+    expect(DEFAULT_OUTPUT).toEqual({
+      thousandsSep: '',
+      decimalSep: '.',
+      dateFormat: 'YYYY-MM-DD',
+      currency: 'strip',
+    });
+  });
+});
+
+describe('PRESETS', () => {
+  test('has all five presets', () => {
+    expect(Object.keys(PRESETS)).toEqual(['international', 'german', 'english', 'swiss', 'french']);
+  });
+  test('german preset uses dot thousands and comma decimal', () => {
+    expect(PRESETS.german).toMatchObject({ thousandsSep: '.', decimalSep: ',' });
+  });
+  test('swiss preset uses apostrophe thousands', () => {
+    expect(PRESETS.swiss).toMatchObject({ thousandsSep: "'" });
+  });
+});
+
+describe('normalizeCell', () => {
+  const intl = DEFAULT_OUTPUT;
+
+  test('normalizes German number to international', () => {
+    expect(normalizeCell('1.234,56', 'german', intl)).toBe('1234.56');
+  });
+  test('normalizes German number with currency symbol', () => {
+    expect(normalizeCell('CHF 1.234,56', 'german', intl)).toBe('1234.56');
+  });
+  test('normalizes date DD.MM.YYYY to YYYY-MM-DD', () => {
+    expect(normalizeCell('12.06.2024', 'german', intl)).toBe('2024-06-12');
+  });
+  test('passes through plain text unchanged', () => {
+    expect(normalizeCell('Apple Inc.', 'german', intl)).toBe('Apple Inc.');
+  });
+  test('passes through empty string', () => {
+    expect(normalizeCell('', 'german', intl)).toBe('');
+  });
+  test('keeps currency symbol when currency=keep', () => {
+    const settings = { ...intl, currency: 'keep' };
+    expect(normalizeCell('CHF 1.234,56', 'german', settings)).toBe('CHF 1234.56');
+  });
+  test('normalizes to German output format', () => {
+    const germanOut = PRESETS.german;
+    expect(normalizeCell('1,234.56', 'english', germanOut)).toBe('1.234,56');
+  });
+});

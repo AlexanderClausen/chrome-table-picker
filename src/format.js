@@ -149,4 +149,47 @@ function formatDate(ymd, dateFormat) {
   }
 }
 
-module.exports = { detectLocale, stripCurrency, parseNumber, formatNumber, parseDate, formatDate };
+const DEFAULT_OUTPUT = {
+  thousandsSep: '',
+  decimalSep: '.',
+  dateFormat: 'YYYY-MM-DD',
+  currency: 'strip',
+};
+
+const PRESETS = {
+  international: { thousandsSep: '',   decimalSep: '.', dateFormat: 'YYYY-MM-DD', currency: 'strip' },
+  german:        { thousandsSep: '.',  decimalSep: ',', dateFormat: 'DD.MM.YYYY', currency: 'strip' },
+  english:       { thousandsSep: ',',  decimalSep: '.', dateFormat: 'DD/MM/YYYY', currency: 'strip' },
+  swiss:         { thousandsSep: "'",  decimalSep: '.', dateFormat: 'DD.MM.YYYY', currency: 'strip' },
+  french:        { thousandsSep: ' ',  decimalSep: ',', dateFormat: 'DD/MM/YYYY', currency: 'strip' },
+};
+
+function normalizeCell(raw, detectedLocale, outputSettings) {
+  if (!raw && raw !== 0) return '';
+  const s = String(raw);
+  if (!s.trim()) return s;
+
+  const { currency } = outputSettings;
+
+  // Try date first (before stripping currency which might not apply)
+  const dateVal = parseDate(s);
+  if (dateVal) return formatDate(dateVal, outputSettings.dateFormat);
+
+  // Strip currency for number parsing
+  const currencyMatch = s.match(CURRENCY_RE);
+  const stripped = stripCurrency(s);
+
+  const numVal = parseNumber(stripped, detectedLocale);
+  if (numVal !== null) {
+    const formatted = formatNumber(numVal, outputSettings);
+    if (currency === 'keep' && currencyMatch) {
+      return `${currencyMatch.join('').trim()} ${formatted}`.trim();
+    }
+    return formatted;
+  }
+
+  // Not a number or date — pass through
+  return s;
+}
+
+module.exports = { detectLocale, stripCurrency, parseNumber, formatNumber, parseDate, formatDate, normalizeCell, DEFAULT_OUTPUT, PRESETS };
