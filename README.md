@@ -10,6 +10,7 @@ A Chrome extension to find any table on any website, select it, and export it as
   - **Format** — auto-detected input locale (overridable), output presets (International / German / English / Swiss / French) plus individual controls for thousands separator, decimal separator, date format, and currency stripping. A live preview shows a sample value transformed. Output settings persist across sessions via `chrome.storage.sync`; input locale always re-detects per table.
   - **Export** — Download CSV (UTF-8 BOM), Download XLSX (numbers as real numeric cells via SheetJS), or Copy to Clipboard (TSV).
 - Tables added dynamically (SPAs, lazy-load, infinite scroll) are picked up automatically via a `MutationObserver`.
+- Tables inside `<iframe>`s are supported — the content script runs in every frame (`all_frames`), so each frame badges its own tables (including ones that load late).
 - Clicking outside the panel dismisses it. Only one panel is open at a time.
 
 ## Development
@@ -54,3 +55,4 @@ These are deliberate scope boundaries for this version, not bugs:
 - **Selection is via the badge only.** Clicking the table body itself does not open the panel (avoids interfering with links/buttons inside cells).
 - **Headerless tables** export the first row as data (no synthesized `Column 1`, `Column 2` names).
 - **Bundle size is ~1.9 MB**, dominated by the full SheetJS build. A slim SheetJS build could shrink this if needed.
+- **Panel inside a small iframe** is clipped to the iframe's bounds (the panel is appended to the iframe's own document). Badges and exports still work; only the floating panel may be visually cut off in a tiny frame.
