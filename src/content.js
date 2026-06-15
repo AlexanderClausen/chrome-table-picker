@@ -7,18 +7,23 @@ const { tableToMatrix } = require('./export');
 const BADGE_ATTR = 'data-tf-injected';
 
 const BADGE_STYLE = `
-  .tf-wrap { position: relative; display: inline-block; width: 100%; }
+  .tf-wrap { position: relative; display: block; width: 100%; }
   .tf-badge {
-    position: absolute; top: -10px; right: 4px;
+    /* Sit just INSIDE the top-right corner so an overflow-clipping ancestor
+       can't cut the badge off (a negative top got clipped on some grids). */
+    position: absolute; top: 3px; right: 3px;
     background: #3b82f6; color: #fff;
     font-size: 11px; font-family: sans-serif;
-    padding: 2px 8px; border-radius: 10px;
-    cursor: pointer; z-index: 9999;
-    border: none; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    padding: 3px 9px; border-radius: 10px;
+    cursor: pointer; z-index: 2147483646;
+    border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.45);
     transition: background 0.15s;
   }
   .tf-badge:hover { background: #2563eb; }
-  .tf-highlight { outline: 2px solid #4ade80 !important; outline-offset: 1px; }
+  /* outline-offset is NEGATIVE so the frame is drawn just inside the table edge,
+     where it survives clipping by a scroll/overflow container (a positive,
+     outside offset was being clipped away entirely). */
+  .tf-highlight { outline: 2px solid #4ade80 !important; outline-offset: -2px !important; }
   /* Settings toggles — classes are set on <html> from stored preferences */
   html.tf-no-badge .tf-badge { display: none !important; }
   html.tf-no-highlight .tf-highlight { outline: none !important; }
