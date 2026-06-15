@@ -96,6 +96,35 @@ describe('Preview display settings', () => {
     panel.destroy();
   });
 
+  test('"more rows" expander reveals the next page of rows', () => {
+    const big = [['H1', 'H2']];
+    for (let i = 1; i <= 10; i++) big.push([`a${i}`, `b${i}`]);
+    chrome.storage.sync.get.mockImplementationOnce((keys, cb) => cb({ tfPreviewRows: 3 }));
+    const panel = createPanel(makeAnchor(), big, 'international');
+    const shadow = document.body.querySelector('#tf-host').shadowRoot;
+    expect(dataRowCount(shadow)).toBe(3); // first page
+    shadow.querySelector('.tf-more').click();
+    const after = document.body.querySelector('#tf-host').shadowRoot;
+    expect(dataRowCount(after)).toBe(6); // +3 more
+    after.querySelector('.tf-more').click();
+    expect(dataRowCount(document.body.querySelector('#tf-host').shadowRoot)).toBe(9);
+    panel.destroy();
+  });
+
+  test('expander disappears once all rows are shown', () => {
+    const big = [['H1']];
+    for (let i = 1; i <= 4; i++) big.push([`r${i}`]);
+    chrome.storage.sync.get.mockImplementationOnce((keys, cb) => cb({ tfPreviewRows: 3 }));
+    const panel = createPanel(makeAnchor(), big, 'international');
+    let shadow = document.body.querySelector('#tf-host').shadowRoot;
+    expect(dataRowCount(shadow)).toBe(3);
+    shadow.querySelector('.tf-more').click(); // reveal remaining 1 (3+3 caps at 4)
+    shadow = document.body.querySelector('#tf-host').shadowRoot;
+    expect(dataRowCount(shadow)).toBe(4);
+    expect(shadow.querySelector('.tf-more')).toBeNull(); // nothing left to show
+    panel.destroy();
+  });
+
   test('preview shows raw input by default', () => {
     const panel = createPanel(makeAnchor(), MATRIX, 'german');
     const shadow = document.body.querySelector('#tf-host').shadowRoot;
@@ -170,6 +199,25 @@ describe('Format tab content', () => {
     const btn = shadow.querySelector('[data-preset="german"]');
     btn.click();
     expect(chrome.storage.sync.set).toHaveBeenCalled();
+  });
+
+  test('input Edit reveals the same presets plus a return-to-auto button', () => {
+    shadow.querySelector('[data-edit-input]').click();
+    const after = document.body.querySelector('#tf-host').shadowRoot;
+    expect(after.querySelectorAll('[data-input-preset]').length).toBe(5);
+    expect(after.querySelector('[data-input-reset]')).not.toBeNull();
+  });
+
+  test('return-to-auto resets an edited input back to the detected locale', () => {
+    shadow.querySelector('[data-edit-input]').click();
+    let after = document.body.querySelector('#tf-host').shadowRoot;
+    // Override input to english, then reset
+    after.querySelector('[data-input-preset="english"]').click();
+    after = document.body.querySelector('#tf-host').shadowRoot;
+    expect(after.querySelector('.tf-locale-badge').textContent).toMatch(/custom/i);
+    after.querySelector('[data-input-reset]').click();
+    after = document.body.querySelector('#tf-host').shadowRoot;
+    expect(after.querySelector('.tf-locale-badge').textContent).toMatch(/german.*auto-detected/i);
   });
 });
 

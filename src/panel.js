@@ -27,7 +27,8 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   let currentTab = 'preview';
   let destroyed = false;
   // Display preferences (configurable on the options page; defaults match prior behaviour)
-  let previewRows = 5;            // number of DATA rows shown in the preview
+  let previewRows = 5;            // number of DATA rows shown per "page" of the preview
+  let previewShown = 5;           // data rows currently revealed (grows via "show more")
   let previewFormat = 'input';    // 'input' (raw page values) | 'output' (formatted)
   let panelWidth = 260;           // popup width in px
 
@@ -73,6 +74,7 @@ function createPanel(anchorEl, matrix, detectedLocale) {
           outputCustom = currentPresetName() === 'custom'; // persisted custom config → show controls
         }
         if (result && result.tfPreviewRows != null) previewRows = clampInt(result.tfPreviewRows, 1, 100);
+        previewShown = previewRows; // start collapsed to one page
         if (result && result.tfPreviewFormat) previewFormat = result.tfPreviewFormat;
         if (result && result.tfPanelWidth != null) panelWidth = clampInt(result.tfPanelWidth, 200, 640);
         render();
@@ -151,12 +153,12 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   function renderPreviewTab() {
     const frag = document.createDocumentFragment();
 
-    // Mini preview table: header row + `previewRows` data rows, shown in the
+    // Mini preview table: header row + `previewShown` data rows, shown in the
     // selected format (raw input, or normalized output).
     const wrapDiv = document.createElement('div');
     wrapDiv.className = 'tf-preview-wrap';
     const tbl = document.createElement('table');
-    const shownCount = previewRows + 1; // +1 for the header row
+    const shownCount = previewShown + 1; // +1 for the header row
     const preview = matrix.slice(0, shownCount);
     preview.forEach((rowData, i) => {
       const tr = document.createElement('tr');
@@ -171,12 +173,14 @@ function createPanel(anchorEl, matrix, detectedLocale) {
       tbl.appendChild(tr);
     });
     if (matrix.length > shownCount) {
+      const remaining = matrix.length - shownCount;
+      const step = Math.min(previewRows, remaining);
       const tr = document.createElement('tr');
       const td = document.createElement('td');
+      td.className = 'tf-more';
       td.colSpan = (matrix[0] || []).length;
-      td.style.color = '#555';
-      td.style.fontSize = '9px';
-      td.textContent = `+ ${matrix.length - shownCount} more rows…`;
+      td.textContent = `+ ${remaining} more rows — click to show ${step} more`;
+      td.addEventListener('click', () => { previewShown += previewRows; render(); });
       tr.appendChild(td);
       tbl.appendChild(tr);
     }
@@ -199,6 +203,7 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     const arrow = document.createElement('span');
     arrow.textContent = '→';
     const outSpan = document.createElement('span');
+    outSpan.className = 'tf-locale-badge'; // match the input badge so both sides look consistent
     outSpan.textContent = `${localeFlag(outputName())} ${outputName()}`;
     localeRow.appendChild(inBadge);
     localeRow.appendChild(arrow);
@@ -252,6 +257,22 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     frag.appendChild(inputRow);
 
     if (editInput) {
+      // Same presets as Output; the auto-detected locale is marked with a dot.
+      const inPresets = document.createElement('div');
+      inPresets.className = 'tf-presets';
+      Object.keys(PRESETS).forEach(key => {
+        const btn = document.createElement('button');
+        btn.className = 'tf-btn' + (inputPresetName() === key ? ' active' : '');
+        btn.dataset.inputPreset = key;
+        const isAuto = key === detectedLocale;
+        btn.textContent = `${localeFlag(key)} ${key}${isAuto ? ' •' : ''}`;
+        if (isAuto) btn.title = 'Auto-detected format';
+        btn.addEventListener('click', () => applyInputPreset(key));
+        inPresets.appendChild(btn);
+      });
+      frag.appendChild(inPresets);
+
+      // Individual controls underneath
       const inControls = document.createElement('div');
       inControls.className = 'tf-controls';
       inControls.appendChild(makeToggleControl('Thousands', inputSettings.thousandsSep,
@@ -263,6 +284,15 @@ function createPanel(anchorEl, matrix, detectedLocale) {
       frag.appendChild(inControls);
       frag.appendChild(makeDateFormatRow(inputSettings.dateFormat,
         v => { inputSettings.dateFormat = v; inputEdited = true; render(); }));
+
+      // Return to auto-detected
+      const resetBtn = document.createElement('button');
+      resetBtn.className = 'tf-btn';
+      resetBtn.dataset.inputReset = '';
+      resetBtn.style.marginBottom = '4px';
+      resetBtn.textContent = '↺ Return to auto-detected';
+      resetBtn.addEventListener('click', resetInputAuto);
+      frag.appendChild(resetBtn);
     }
 
     // --- Output section: presets, with individual controls only in Custom mode ---
@@ -453,6 +483,29 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   // Display name for the current output config (used in Preview / Export tabs).
   function outputName() {
     return outputCustom ? 'custom' : currentPresetName();
+  }
+
+  // Which preset (if any) the current INPUT settings match.
+  function inputPresetName() {
+    for (const [name, preset] of Object.entries(PRESETS)) {
+      if (preset.thousandsSep === inputSettings.thousandsSep &&
+          preset.decimalSep   === inputSettings.decimalSep   &&
+          preset.dateFormat   === inputSettings.dateFormat) return name;
+    }
+    return 'custom';
+  }
+
+  function applyInputPreset(name) {
+    inputSettings = localeToInputSettings(name);
+    // Picking the auto-detected locale's preset is effectively "back to auto".
+    inputEdited = name !== detectedLocale;
+    render();
+  }
+
+  function resetInputAuto() {
+    inputSettings = localeToInputSettings(detectedLocale);
+    inputEdited = false;
+    render();
   }
 
   function saveSettings() {

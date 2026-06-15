@@ -101,6 +101,16 @@
 .tf-preview-wrap tr:nth-child(even) td { background: #ffffff; }
 .tf-preview-wrap tr:nth-child(odd)  td { background: #f8fafc; }
 
+/* Clickable "+ N more rows" expander */
+.tf-preview-wrap td.tf-more {
+  color: #2563eb;
+  font-size: 9px;
+  cursor: pointer;
+  text-align: center;
+  user-select: none;
+}
+.tf-preview-wrap td.tf-more:hover { text-decoration: underline; background: #eff6ff; }
+
 /* Locale badge */
 .tf-locale-row {
   display: flex;
