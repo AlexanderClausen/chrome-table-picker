@@ -407,11 +407,29 @@ function createPanel(anchorEl, matrix, detectedLocale) {
   return { destroy, switchTab };
 }
 
+const PANEL_WIDTH = 260; // keep in sync with .tf-panel width in panel.css
+
 function positionPanel(host, anchorEl) {
   const rect = anchorEl.getBoundingClientRect();
+  const margin = 8;
+  const viewportW = window.innerWidth || document.documentElement.clientWidth || 0;
+  const viewportH = window.innerHeight || document.documentElement.clientHeight || 0;
+
+  // Prefer placing the panel to the right of the table; if that would overflow
+  // the viewport, flip to the left side, then clamp into view as a last resort.
+  let left = rect.right + margin;
+  if (left + PANEL_WIDTH + margin > viewportW) {
+    left = rect.left - PANEL_WIDTH - margin; // flip to the left of the table
+  }
+  left = Math.max(margin, Math.min(left, viewportW - PANEL_WIDTH - margin));
+
+  // Clamp top so the panel doesn't start off the bottom/top edge.
+  let top = Math.max(margin, rect.top);
+  if (viewportH) top = Math.min(top, viewportH - margin);
+
   host.style.position = 'fixed';
-  host.style.top = `${rect.top}px`;
-  host.style.left = `${rect.right + 8}px`;
+  host.style.top = `${top}px`;
+  host.style.left = `${left}px`;
   host.style.zIndex = '2147483647';
 }
 
