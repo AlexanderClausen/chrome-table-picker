@@ -1,7 +1,7 @@
 'use strict';
 
 const panelCSS = require('./panel.css');
-const { DEFAULT_OUTPUT } = require('./format');
+const { DEFAULT_OUTPUT, PRESETS, normalizeCell } = require('./format');
 
 function createPanel(anchorEl, matrix, detectedLocale) {
   // --- State ---
@@ -85,17 +85,182 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     return tabBar;
   }
 
-  // Stub bodies — filled in Task 12 and 13
   function renderPreviewTab() {
-    const div = document.createElement('div');
-    div.textContent = 'Preview tab';
-    return div;
+    const frag = document.createDocumentFragment();
+
+    // Mini preview table (first 3 rows of matrix)
+    const wrapDiv = document.createElement('div');
+    wrapDiv.className = 'tf-preview-wrap';
+    const tbl = document.createElement('table');
+    const preview = matrix.slice(0, 3);
+    preview.forEach((rowData, i) => {
+      const tr = document.createElement('tr');
+      rowData.forEach(cell => {
+        const el = document.createElement(i === 0 ? 'th' : 'td');
+        el.textContent = cell;
+        tr.appendChild(el);
+      });
+      tbl.appendChild(tr);
+    });
+    if (matrix.length > 3) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = (matrix[0] || []).length;
+      td.style.color = '#555';
+      td.style.fontSize = '9px';
+      td.textContent = `+ ${matrix.length - 3} more rows…`;
+      tr.appendChild(td);
+      tbl.appendChild(tr);
+    }
+    wrapDiv.appendChild(tbl);
+    frag.appendChild(wrapDiv);
+
+    // Locale row — built with DOM methods (no innerHTML) since values are dynamic
+    const localeRow = document.createElement('div');
+    localeRow.className = 'tf-locale-row';
+    const inBadge = document.createElement('span');
+    inBadge.className = 'tf-locale-badge';
+    inBadge.textContent = `${localeFlag(inputLocale)} ${inputLocale}`;
+    const arrow = document.createElement('span');
+    arrow.textContent = '→';
+    const outSpan = document.createElement('span');
+    outSpan.textContent = `${localeFlag(currentPresetName())} ${currentPresetName()}`;
+    localeRow.appendChild(inBadge);
+    localeRow.appendChild(arrow);
+    localeRow.appendChild(outSpan);
+    frag.appendChild(localeRow);
+
+    // Quick export buttons
+    const quickRow = document.createElement('div');
+    quickRow.className = 'tf-quick-export';
+    [['csv', '⬇ CSV'], ['xlsx', '⬇ XLSX'], ['copy', '📋 Copy']].forEach(([key, label]) => {
+      const btn = document.createElement('button');
+      btn.className = `tf-btn ${key}`;
+      btn.textContent = label;
+      btn.addEventListener('click', () => doExport(key, btn));
+      quickRow.appendChild(btn);
+    });
+    frag.appendChild(quickRow);
+
+    return frag;
   }
 
   function renderFormatTab() {
-    const div = document.createElement('div');
-    div.textContent = 'Format tab';
-    return div;
+    const frag = document.createDocumentFragment();
+
+    // Input locale section
+    const inputLabel = document.createElement('div');
+    inputLabel.className = 'tf-label';
+    inputLabel.textContent = 'Input (source page)';
+    frag.appendChild(inputLabel);
+
+    const inputBadge = document.createElement('div');
+    inputBadge.className = 'tf-locale-badge';
+    inputBadge.style.display = 'inline-block';
+    inputBadge.style.marginBottom = '6px';
+    inputBadge.textContent = `${localeFlag(inputLocale)} ${inputLocale} (auto-detected)`;
+    frag.appendChild(inputBadge);
+
+    // Input override row
+    const overrideLabel = document.createElement('div');
+    overrideLabel.className = 'tf-label';
+    overrideLabel.style.marginTop = '4px';
+    overrideLabel.textContent = 'Override:';
+    frag.appendChild(overrideLabel);
+
+    const overrideRow = document.createElement('div');
+    overrideRow.className = 'tf-locale-override';
+    ['german', 'english', 'swiss', 'french', 'international'].forEach(loc => {
+      const btn = document.createElement('button');
+      btn.className = 'tf-btn' + (inputLocale === loc ? ' active' : '');
+      btn.textContent = `${localeFlag(loc)} ${loc}`;
+      btn.addEventListener('click', () => { inputLocale = loc; render(); });
+      overrideRow.appendChild(btn);
+    });
+    frag.appendChild(overrideRow);
+
+    // Output presets
+    const outLabel = document.createElement('div');
+    outLabel.className = 'tf-label';
+    outLabel.style.marginTop = '10px';
+    outLabel.textContent = 'Output';
+    frag.appendChild(outLabel);
+
+    const presetsRow = document.createElement('div');
+    presetsRow.className = 'tf-presets';
+    Object.entries(PRESETS).forEach(([key, preset]) => {
+      const btn = document.createElement('button');
+      btn.className = 'tf-btn' + (currentPresetName() === key ? ' active' : '');
+      btn.dataset.preset = key;
+      btn.textContent = `${localeFlag(key)} ${key}`;
+      btn.addEventListener('click', () => applyPreset(key));
+      presetsRow.appendChild(btn);
+    });
+    frag.appendChild(presetsRow);
+
+    // Individual controls
+    const controls = document.createElement('div');
+    controls.className = 'tf-controls';
+    controls.appendChild(makeToggleControl('Thousands', 'thousandsSep', ['', '.', ',', "'", ' '], ['none', '.', ',', "'", 'sp']));
+    controls.appendChild(makeToggleControl('Decimal',   'decimalSep',   ['.', ','],               ['.', ',']));
+    frag.appendChild(controls);
+
+    // Date format
+    const dateLabel = document.createElement('div');
+    dateLabel.className = 'tf-label';
+    dateLabel.textContent = 'Date format';
+    frag.appendChild(dateLabel);
+    const dateRow = document.createElement('div');
+    dateRow.style.display = 'flex';
+    dateRow.style.gap = '4px';
+    dateRow.style.flexWrap = 'wrap';
+    dateRow.style.marginBottom = '8px';
+    ['YYYY-MM-DD', 'DD.MM.YYYY', 'DD/MM/YYYY', 'MM/DD/YYYY'].forEach(fmt => {
+      const btn = document.createElement('button');
+      btn.className = 'tf-btn' + (outputSettings.dateFormat === fmt ? ' active' : '');
+      btn.style.fontFamily = 'monospace';
+      btn.style.fontSize = '9px';
+      btn.textContent = fmt;
+      btn.addEventListener('click', () => { outputSettings.dateFormat = fmt; saveSettings(); render(); });
+      dateRow.appendChild(btn);
+    });
+    frag.appendChild(dateRow);
+
+    // Currency
+    const currLabel = document.createElement('div');
+    currLabel.className = 'tf-label';
+    currLabel.textContent = 'Currency symbols';
+    frag.appendChild(currLabel);
+    const currRow = document.createElement('div');
+    currRow.style.display = 'flex';
+    currRow.style.gap = '4px';
+    currRow.style.marginBottom = '8px';
+    ['strip', 'keep'].forEach(val => {
+      const btn = document.createElement('button');
+      btn.className = 'tf-btn' + (outputSettings.currency === val ? ' active' : '');
+      btn.textContent = val.charAt(0).toUpperCase() + val.slice(1);
+      btn.addEventListener('click', () => { outputSettings.currency = val; saveSettings(); render(); });
+      currRow.appendChild(btn);
+    });
+    frag.appendChild(currRow);
+
+    // Transform preview — use textContent for the sample values (they come from page data; avoid innerHTML XSS)
+    const sampleRaw = (matrix[1] && matrix[1].find(c => /[\d,.]/.test(c))) || '1.234,56';
+    const sampleNorm = normalizeCell(sampleRaw, inputLocale, outputSettings);
+    const preview = document.createElement('div');
+    preview.className = 'tf-transform-preview';
+    const fromSpan = document.createElement('span');
+    fromSpan.className = 'from';
+    fromSpan.textContent = sampleRaw;
+    const toSpan = document.createElement('span');
+    toSpan.className = 'to';
+    toSpan.textContent = sampleNorm;
+    preview.appendChild(fromSpan);
+    preview.appendChild(document.createTextNode(' → '));
+    preview.appendChild(toSpan);
+    frag.appendChild(preview);
+
+    return frag;
   }
 
   function renderExportTab() {
@@ -103,6 +268,61 @@ function createPanel(anchorEl, matrix, detectedLocale) {
     div.textContent = 'Export tab';
     return div;
   }
+
+  // Helpers used by renderPreviewTab / renderFormatTab
+
+  function makeToggleControl(labelText, key, values, labels) {
+    const group = document.createElement('div');
+    group.className = 'tf-control-group';
+    const lbl = document.createElement('div');
+    lbl.className = 'tf-label';
+    lbl.textContent = labelText;
+    group.appendChild(lbl);
+    const row = document.createElement('div');
+    row.className = 'tf-toggle-row';
+    values.forEach((val, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'tf-btn' + (outputSettings[key] === val ? ' active' : '');
+      btn.textContent = labels[i];
+      btn.addEventListener('click', () => { outputSettings[key] = val; saveSettings(); render(); });
+      row.appendChild(btn);
+    });
+    group.appendChild(row);
+    return group;
+  }
+
+  function currentPresetName() {
+    for (const [name, preset] of Object.entries(PRESETS)) {
+      if (preset.thousandsSep === outputSettings.thousandsSep &&
+          preset.decimalSep   === outputSettings.decimalSep   &&
+          preset.dateFormat   === outputSettings.dateFormat) return name;
+    }
+    return 'custom';
+  }
+
+  function applyPreset(name) {
+    outputSettings = { ...PRESETS[name], currency: outputSettings.currency };
+    // Mark all preset buttons with correct active state before re-render
+    // so stale references still reflect the updated active class.
+    const presetBtns = shadow.querySelectorAll('.tf-presets .tf-btn');
+    presetBtns.forEach(btn => {
+      if (btn.dataset.preset === name) btn.classList.add('active');
+      else btn.classList.remove('active');
+    });
+    saveSettings();
+    render();
+  }
+
+  function saveSettings() {
+    chrome.storage.sync.set({ tfOutputSettings: outputSettings });
+  }
+
+  function localeFlag(locale) {
+    const flags = { german: '🇩🇪', english: '🇬🇧', swiss: '🇨🇭', french: '🇫🇷', international: '🌐', unknown: '❓', custom: '⚙️' };
+    return flags[locale] || '🌐';
+  }
+
+  function doExport(type, triggerEl) { /* implemented in Task 13 */ }
 
   function switchTab(tab) {
     currentTab = tab;
